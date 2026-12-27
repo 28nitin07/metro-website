@@ -3,7 +3,10 @@ import * as THREE from 'three';
 import { merge } from './merge.js';
 
 // A tube through elliptical rings: [y, radiusX, radiusZ, offsetX, offsetZ]
+let fine = 1;                                                          // below 1: simpler shapes, for people seen through train windows
+const seg3 = n => Math.max(6, Math.round(n * fine));
 export function loft(rings, seg = 14) {
+  seg = seg3(seg);
   const pos = [], idx = [], n = rings.length;
   for (const [y, rx, rz, ox = 0, oz = 0] of rings) for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2; pos.push(ox + Math.cos(a) * rx, y, oz + Math.sin(a) * rz); }
   for (let j = 0; j < n - 1; j++) for (let i = 0; i < seg; i++) { const a = j * seg + i, b = j * seg + (i + 1) % seg, c = a + seg, d = b + seg; idx.push(a, c, b, b, c, d); }
@@ -14,7 +17,7 @@ export function tint(g, color) {
   const c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3);
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g;
 }
-const ball = (rx, ry, rz, x, y, z, c, seg = 16) => tint(new THREE.SphereGeometry(1, seg, 12).scale(rx, ry, rz).translate(x, y, z), c);
+const ball = (rx, ry, rz, x, y, z, c, seg = 16) => tint(new THREE.SphereGeometry(1, seg3(seg), seg3(12)).scale(rx, ry, rz).translate(x, y, z), c);
 const block = (w, h, d, x, y, z, c) => tint(new THREE.BoxGeometry(w, h, d).translate(x, y, z), c);
 const darker = (c, k = .7) => new THREE.Color(c).multiplyScalar(k);
 
@@ -48,7 +51,7 @@ function parts(o) {
   const leg = () => {
     const wide = kind === 'kurta' ? 1.16 : 1;
     return merge([tint(loft([[.03, .086, .095], [-.1, .088, .098], [-.4, .066 * wide, .072 * wide], [-.62, .056 * wide, .062 * wide, 0, -.012], [-.8, .05 * wide, .058 * wide, 0, -.01]], 12), bottom),
-      tint(new THREE.CapsuleGeometry(.043, .15, 4, 10).rotateX(Math.PI / 2).scale(1, .85, 1).translate(0, -.835, .045), '#16110e')]);
+      tint(new THREE.CapsuleGeometry(.043, .15, seg3(4) - 2, seg3(10)).rotateX(Math.PI / 2).scale(1, .85, 1).translate(0, -.835, .045), '#16110e')]);
   };
   body.push(tint(loft([[.84, .13, .1], [.9, .165, .125], [1, .158, .118], [1.1, .146, .107], [1.24, .172, .118], [1.35, .19, .115], [1.42, .172, .1], [1.465, .1, .078], [1.49, .062, .06]], 18), top));
   body.push(tint(loft([[1.45, .055, .056], [1.56, .046, .05, 0, .012]], 12), darker(skin, .86)));
@@ -56,17 +59,17 @@ function parts(o) {
   if (kind === 'kurta') body.push(tint(loft([[.46, .205, .15], [.7, .186, .14], [.95, .172, .128], [1.1, .15, .112]], 18), top));
   if (kind === 'saree') body.push(tint(loft([[.03, .2, .19], [.3, .185, .165], [.62, .18, .15], [.9, .175, .132], [1.02, .158, .118]], 20), bottom));
   if (sash) body.push(tint(loft([[.72, .05, .02, -.15, -.13], [1.05, .08, .022, -.1, -.128], [1.3, .09, .024, -.02, -.125], [1.44, .06, .05, .08, -.05]], 10), sash), tint(loft([[.98, .07, .02, -.12, .115], [1.2, .08, .022, -.04, .125], [1.44, .06, .05, .08, .04]], 10), sash));
-  if (o.bag) body.push(tint(new THREE.CapsuleGeometry(.13, .2, 6, 14).scale(1.02, 1, .66).translate(0, 1.2, -.18), o.bag), tint(new THREE.CapsuleGeometry(.085, .08, 5, 12).scale(1, 1, .5).translate(0, 1.12, -.265), darker(o.bag, .8)));
+  if (o.bag) body.push(tint(new THREE.CapsuleGeometry(.13, .2, seg3(6) - 2, seg3(14)).scale(1.02, 1, .66).translate(0, 1.2, -.18), o.bag), tint(new THREE.CapsuleGeometry(.085, .08, seg3(5) - 2, seg3(12)).scale(1, 1, .5).translate(0, 1.12, -.265), darker(o.bag, .8)));
   head.push(ball(.079, .108, .095, 0, .1, .012, skin), ball(.062, .05, .06, 0, .035, .03, skin), ball(.014, .022, .02, 0, .088, .108, skin, 8), ball(.012, .026, .018, .08, .095, 0, skin, 8), ball(.012, .026, .018, -.08, .095, 0, skin, 8));
   if (o.turban) head.push(ball(.112, .075, .125, 0, .175, -.008, hair), ball(.09, .06, .1, 0, .215, -.005, darker(hair, 1.15)), ball(.066, .065, .05, 0, .015, .05, '#2a211d'));
   else { head.push(ball(.09, .098, .102, 0, .135, -.02, hair)); if (o.long) head.push(tint(loft([[-.24, .05, .025, 0, -.095], [-.1, .085, .04, 0, -.088], [.06, .09, .055, 0, -.06], [.16, .07, .05, 0, -.04]], 12), hair)); if (kind === 'saree') head.push(ball(.05, .05, .045, 0, .1, -.12, hair, 12)); }
   return { body: merge(body), head: merge(head), armL: arm(-1), armR: arm(1), bentL: bent(-1), bentR: bent(1), leg: leg() };
 }
-const made = new Map(), get = i => { i %= LOOKS.length; if (!made.has(i)) made.set(i, parts(LOOKS[i])); return made.get(i); };
+const made = new Map(), get = (i, simple) => { i %= LOOKS.length; const k = i + (simple ? 's' : ''); if (!made.has(k)) { fine = simple ? .45 : 1; made.set(k, parts(LOOKS[i])); fine = 1; } return made.get(k); };
 
 export class Person extends THREE.Group {
   constructor(look, reading = false, material = cloth) {
-    super(); const p = get(look), mesh = (g, x = 0, y = 0) => { const m = new THREE.Mesh(g, material); m.position.set(x, y, 0); m.castShadow = true; m.layers.enable(1); this.add(m); return m; };
+    super(); const p = get(look), mesh = (g, x = 0, y = 0) => { const m = new THREE.Mesh(g, material); m.position.set(x, y, 0); m.castShadow = true; if (y < 1) m.layers.enable(1); this.add(m); return m; };   // the floor only mirrors them from the waist down
     this.look = LOOKS[look % LOOKS.length]; this.body = mesh(p.body); this.head = mesh(p.head, 0, 1.535);
     this.armL = mesh(reading ? p.bentL : p.armL, -.205, 1.385); this.armR = mesh(reading ? p.bentR : p.armR, .205, 1.385); this.armL.rotation.z = -.07; this.armR.rotation.z = .07;
     this.legL = mesh(p.leg, -.08, .88); this.legR = mesh(p.leg, .08, .88);
@@ -86,7 +89,7 @@ export class Person extends THREE.Group {
   }
   // One merged, frozen copy for people sitting inside the coaches
   static frozen(look, matrix, seated) {
-    const p = get(look), place = (g, x, y, rx = 0) => g.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(rx).setPosition(x, y, 0));
+    const p = get(look, true), place = (g, x, y, rx = 0) => g.clone().applyMatrix4(new THREE.Matrix4().makeRotationX(rx).setPosition(x, y, 0));
     const g = [place(p.body, 0, 0), place(p.head, 0, 1.535), place(p.armL, -.205, 1.385, seated ? -.5 : 0), place(p.armR, .205, 1.385, seated ? -.5 : -2.5), place(p.leg, -.08, .88, seated ? -1.4 : 0), place(p.leg, .08, .88, seated ? -1.4 : 0)];
     return merge(g).applyMatrix4(matrix);
   }

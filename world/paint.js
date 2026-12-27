@@ -10,7 +10,7 @@ const noise = `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);
 
 export function buildPainter(gl, small) {
   const rt = o => new THREE.WebGLRenderTarget(8, 8, { depthBuffer: false, generateMipmaps: false, ...o });
-  const raw = rt({ type: THREE.HalfFloatType, samples: 4, depthBuffer: true, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) }), flat = rt(), brushed = rt();
+  const raw = rt({ type: THREE.HalfFloatType, samples: small ? 2 : 4, depthBuffer: true, depthTexture: new THREE.DepthTexture(8, 8, THREE.FloatType) }), flat = rt(), brushed = rt();
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), stage = new THREE.Scene(); quad.frustumCulled = false; stage.add(quad);
   const pass = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms, vertexShader, fragmentShader });
 
@@ -20,11 +20,12 @@ export function buildPainter(gl, small) {
     void main(){vec4 s=texture2D(a,u);vec3 c=tone(max(s.rgb,0.));gl_FragColor=vec4(mix(c*12.92,1.055*pow(max(c,1e-5),vec3(1./2.4))-.055,step(.0031308,c)),min(s.a,1.));}`);
 
   // 2. Brush: each pixel takes the calmest of the four patches around it, which pools colour into strokes
-  const R = small ? 2 : 3, brush = pass({ a: { value: flat.texture }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, `varying vec2 u;uniform sampler2D a;uniform vec2 px;uniform float k;
+  // Four taps per patch, each placed between texels so the hardware averages 2 x 2 of them for free.
+  const FAR = small ? '2.' : '2.5', brush = pass({ a: { value: flat.texture }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, `varying vec2 u;uniform sampler2D a;uniform vec2 px;uniform float k;
     void main(){vec4 here=texture2D(a,u);if(here.a<.7){gl_FragColor=here;return;}vec3 best=vec3(0.);float low=1e9;
       for(int q=0;q<4;q++){vec2 s=vec2(q==0||q==2?-1.:1.,q<2?-1.:1.);vec3 m=vec3(0.),v=vec3(0.);
-        for(int i=0;i<=${R};i++)for(int j=0;j<=${R};j++){vec3 c=texture2D(a,u+s*vec2(i,j)*px*k).rgb;m+=c;v+=c*c;}
-        m/=${(R + 1) ** 2}.;v=abs(v/${(R + 1) ** 2}.-m*m);float e=v.r+v.g+v.b;if(e<low){low=e;best=m;}}
+        for(int i=0;i<4;i++){vec3 c=texture2D(a,u+s*vec2(i==0||i==2?.5:${FAR},i<2?.5:${FAR})*px*k).rgb;m+=c;v+=c*c;}
+        m*=.25;v=abs(v*.25-m*m);float e=v.r+v.g+v.b;if(e<low){low=e;best=m;}}
       gl_FragColor=vec4(best,here.a);}`);
 
   // 3. Ink, print and paper
@@ -54,6 +55,8 @@ export function buildPainter(gl, small) {
   return {
     size(w, h, vh) { for (const t of [raw, flat, brushed]) t.setSize(w, h); const k = Math.max(.8, h / 900); for (const m of [brush, ink]) { m.uniforms.px.value.set(1 / w, 1 / h); m.uniforms.k.value = k; } ink.uniforms.asp.value = w / h; },
     mood(tint, glow) { ink.uniforms.tint.value.copy(tint); ink.uniforms.glow.value.copy(glow); },
+    raw,
+    compile: () => [[develop, flat], [brush, brushed], [ink, null]].map(([m, target]) => { quad.material = m; gl.setRenderTarget(target); return gl.compileAsync(stage, cam); }),
     draw(scene, camera, x, t) { gl.setRenderTarget(raw); gl.render(scene, camera); ink.uniforms.x.value = x; ink.uniforms.beat.value = Math.floor(t * 5) % 7; run(develop, flat); run(brush, brushed); run(ink, null); },
   };
 }

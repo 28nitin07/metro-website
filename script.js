@@ -1,10 +1,11 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const scroller = $('.scroller'), stations = $$('.station'), links = $$('.strip a');
-  const line = $('.line'), glints = $('.glints i'), trainBox = $('.train'), status = $('.sr');
+  const line = $('.line'), trainBox = $('.train'), status = $('.sr'), put = (k, v) => { if (document.body.dataset[k] !== v) document.body.dataset[k] = v; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const [destA, destB] = $$('.dest');
+  let glints = null, dest = [];                                                              // parts of the drawn train, only there when it is in use
+  const show = (a, b) => { if (dest[0]) { dest[0].textContent = a; dest[1].textContent = b; } };
   const root = document.documentElement, live = () => root.classList.contains('is-3d');     // 3D world, or the drawn one as a fallback
 
   // How the page maps onto the 3D world, in metres. world/main.js uses the same numbers.
@@ -16,76 +17,108 @@
   const fit = () => { if (!live()) { root.style.removeProperty('--foot'); return; } const v = view3d(); const above = m => `${Math.ceil((m - v.yb) / v.k)}px`; root.style.setProperty('--foot', above(4.8)); root.style.setProperty('--foot-under', above(4.1)); };
 
   // ---- Where are we? ----
-  let current = 0, raf = 0, anim = 0, settle = 0, target = null, stop = 1;
-  const measure = () => { stop = stations[1].offsetLeft - stations[0].offsetLeft; };
+  let current = 0, raf = 0, ride = null, drag = null, settle = 0, target = null, stop = 1, lineW = 1, pace = 0, lastX = 0, lastT = 0;
+  const measure = () => { stop = stations[1].offsetLeft - stations[0].offsetLeft; lineW = line.clientWidth; };
   const nameOf = i => stations[i].dataset.name;
 
   function paint() {
     raf = 0;
     const x = scroller.scrollLeft, p = x / stop;
-    line.firstElementChild.style.setProperty('--mx', `${p / (stations.length - 1) * line.clientWidth}px`);
-    if (!live() && !calm.matches) {
+    line.firstElementChild.style.setProperty('--mx', `${p / (stations.length - 1) * lineW}px`);
+    if (glints && !live() && !calm.matches) {
       trainBox.style.setProperty('--rot', `${(x * 3.4) % 360}deg`);
       glints.style.transform = `translate3d(${-(x % 420)}px,0,0)`;
     }
-    if (!live()) scenery.move(calm.matches ? Math.round(p) * stop : x);
-    document.body.dataset.time = p > 2.5 ? 'dusk' : 'day';
-    document.body.dataset.zone = p > 1.45 && p < 3.5 ? 'under' : p >= 3.5 ? 'dusk' : 'day';
+    if (!live() && window.scenery) scenery.move(calm.matches ? Math.round(p) * stop : x);
+    put('time', p > 2.5 ? 'dusk' : 'day');
+    put('zone', p > 1.45 && p < 3.5 ? 'under' : p >= 3.5 ? 'dusk' : 'day');
     links.forEach((a, i) => a.classList.toggle('passed', i < p - .1));
     const near = Math.round(p), off = Math.abs(p - near);
-    if (off > .03 && document.body.dataset.state !== 'moving') {
-      document.body.dataset.state = 'moving';
-    }
+    if (off > .03) put('state', 'moving');
     if (document.body.dataset.state === 'moving') {
-      destA.textContent = 'Next';
-      document.body.dataset.next = destB.textContent = nameOf(target ?? (near === current ? Math.max(0, Math.min(stations.length - 1, near + Math.sign(p - near))) : near));
+      const next = nameOf(target ?? (near === current ? Math.max(0, Math.min(stations.length - 1, near + Math.sign(p - near))) : near));
+      if (document.body.dataset.next !== next) { put('next', next); show('Next', next); }
     }
     clearTimeout(settle);
     settle = setTimeout(arrive, 110);
   }
 
   function arrive() {
-    if (anim) return;
+    if (ride || drag) return;
     const p = scroller.scrollLeft / stop, i = Math.round(p);
     if (Math.abs(p - i) > .03) return;
-    document.body.dataset.state = 'stopped';
-    destA.textContent = 'Now at'; destB.textContent = nameOf(i);
+    put('state', 'stopped'); document.body.dataset.next = ''; show('Now at', nameOf(i));
+    if (location.hash.slice(1) !== stations[i].id && (i !== current || location.hash)) history.replaceState(null, '', '#' + stations[i].id);
     if (i === current) return;
     current = i;
     links.forEach((a, n) => n === i ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     document.title = i ? `${nameOf(i)} | Nitin` : 'Nitin';
     status.textContent = `Arrived at ${nameOf(i)}`;
-    if (location.hash.slice(1) !== stations[i].id) history.replaceState(null, '', '#' + stations[i].id);
   }
 
   // ---- Travel ----
+  // Pulls away, cruises, then brakes, like a train. The top speed is about half of what a standard easing curve reaches,
+  // which is what keeps the scenery readable between stations.
+  const UP = .3, DOWN = .4, ramp = u => u * u * u - u * u * u * u / 2, AREA = 1 - (UP + DOWN) / 2;
+  const cruise = u => (u < UP ? UP * ramp(u / UP) : u < 1 - DOWN ? u - UP / 2 : AREA - DOWN * ramp((1 - u) / DOWN)) / AREA;
+  const glide = u => 1 - (1 - u) ** 3;
+
+  // One clock moves the page. The 3D world calls this right before it draws, so words and scenery share every frame.
+  window.travel = now => {
+    if (ride) {
+      ride.at += Math.min(50, Math.max(0, now - ride.last)); ride.last = now;                          // after a hiccup, carry on from here instead of leaping ahead
+      const u = Math.min(1, ride.at / ride.ms);
+      scroller.scrollLeft = ride.from + (ride.to - ride.from) * ride.ease(u) + ride.v * ride.ms * u * (1 - u) ** 3;      // keeps the speed it already had
+      if (u === 1) halt();
+      paint();
+    } else if (drag?.on) { const x = scroller.scrollLeft, d = drag.x - x; scroller.scrollLeft = drag.id === 'wheel' && Math.abs(d) > 1 ? x + d * (1 - Math.exp(-Math.min(50, now - lastT) / 45)) : drag.x; paint(); }
+    const x = scroller.scrollLeft; if (now > lastT) { if (now - lastT < 100) pace += ((x - lastX) / (now - lastT) - pace) * .5; else pace = 0; lastX = x; lastT = now; }
+  };
+  window.busy = () => !!(ride || drag);
+  let loop = 0;
+  const run = () => { if (!loop) loop = requestAnimationFrame(function tick(now) { loop = 0; if (window.world) return; travel(now); if (ride || drag?.on) loop = requestAnimationFrame(tick); }); };
+
   function halt() {
-    if (!anim) return;
-    cancelAnimationFrame(anim); anim = 0; target = null;
+    if (!ride) return;
+    ride = target = null;
     scroller.style.scrollSnapType = '';
   }
-  function go(i, instant) {
+  function go(i, how) {
     i = Math.max(0, Math.min(stations.length - 1, i));
+    const from = scroller.scrollLeft, to = i * stop, far = Math.abs(to - from) / stop, v = ride || how === 'fling' ? pace : 0;
     halt();
-    const from = scroller.scrollLeft, to = i * stop, dist = Math.abs(to - from) / stop;
-    if (dist < .001) return;
-    if (instant || calm.matches) { scroller.scrollLeft = to; return; }
+    if (far < .001 || how === 'now' || calm.matches) { scroller.style.scrollSnapType = ''; scroller.scrollLeft = to; paint(); return; }
     target = i;
     scroller.style.scrollSnapType = 'none';
-    const ms = Math.min(2200, 1000 + 300 * dist), t0 = performance.now();
-    const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-    const step = now => {
-      const t = Math.min(1, Math.max(0, (now - t0) / ms));
-      scroller.scrollLeft = from + (to - from) * ease(t);
-      if (t < 1) { anim = requestAnimationFrame(step); return; }
-      halt(); paint();
-    };
-    anim = requestAnimationFrame(step);
+    const flung = how === 'fling' && v * (to - from) > 0 && Math.abs(v) > .25;
+    ride = flung ? { from, to, v: 0, ease: glide, ms: Math.max(380, Math.min(950, 3 * Math.abs(to - from) / Math.abs(v))) }
+      : { from, to, v, ease: cruise, ms: how === 'fling' ? 450 + 650 * far : Math.min(3300, 1150 + 550 * far) };
+    ride.at = 0; ride.last = v ? lastT : performance.now();          // already rolling: carry on from the last frame, without a pause
+    run();
   }
   const base = () => target ?? Math.round(scroller.scrollLeft / stop);
 
   scroller.addEventListener('scroll', () => { raf ||= requestAnimationFrame(paint); }, { passive: true });
-  scroller.addEventListener('touchstart', halt, { passive: true });
+
+  // Swipes: the page follows the finger, then rolls on to a station. (Up-and-down scrolling stays with the browser.)
+  const letGo = () => {
+    const { from, x, home } = drag, p = scroller.scrollLeft / stop, start = from / stop, way = Math.abs(pace) > .1 ? pace : p - start; drag = null;
+    if (Math.abs(x - from) < 6) go(home);                                                            // only a tap: carry on to where we were heading
+    else if (Math.abs(p - start) < .12 && Math.abs(pace) < .3) go(Math.round(p), 'fling');
+    else go(way > 0 ? Math.min(Math.floor(p), Math.floor(start + .02)) + 1 : Math.max(Math.ceil(p), Math.ceil(start - .02)) - 1, 'fling');
+  };
+  scroller.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    const home = target ?? Math.round(scroller.scrollLeft / stop), moving = !!ride, x = scroller.scrollLeft; halt();      // read the position first: snapping comes back on with halt()
+    drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, from: x, x, on: moving, home }; if (moving) scroller.style.scrollSnapType = 'none';
+  });
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = drag.x0 - e.clientX;
+    if (!drag.on) { if (Math.abs(dx) < 6 || Math.abs(dx) < Math.abs(e.clientY - drag.y0)) return; drag.on = true; drag.x0 = e.clientX; scroller.style.scrollSnapType = 'none'; run(); return; }
+    drag.x = drag.from + dx; run();
+  });
+  for (const end of ['pointerup', 'pointercancel']) addEventListener(end, e => { if (!drag || e.pointerId !== drag.id) return; if (drag.on) letGo(); else drag = null; });
 
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href^="#"]');
@@ -105,20 +138,27 @@
     e.preventDefault(); go(i);
   });
 
-  // A vertical wheel moves one station per gesture; sideways trackpad scrolling stays native.
-  let sum = 0, spent = false, quiet = 0;
+  // A vertical wheel moves one station per gesture; sideways trackpad scrolling moves the page freely, then settles.
+  let sum = 0, spent = false, quiet = 0, rest = 0;
   scroller.addEventListener('wheel', e => {
     if (e.ctrlKey) return;
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { halt(); return; }
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      e.preventDefault(); if (drag && drag.id !== 'wheel') return;
+      if (!drag) { if (ride && Math.abs(e.deltaX) < 12) return; const x = scroller.scrollLeft, home = target ?? Math.round(x / stop); halt(); scroller.style.scrollSnapType = 'none'; drag = { id: 'wheel', on: true, x, home }; }
+      drag.x = Math.max(0, Math.min((stations.length - 1) * stop, drag.x + e.deltaX * (e.deltaMode ? 30 : 1))); run();
+      clearTimeout(rest); rest = setTimeout(() => { if (drag?.id !== 'wheel') return; const p = scroller.scrollLeft / stop; drag = null; go(Math.round(p), 'fling'); }, 90);
+      return;
+    }
+    if (drag) { e.preventDefault(); return; }
     clearTimeout(quiet);
     quiet = setTimeout(() => { sum = 0; spent = false; }, 140);
     const box = e.target.closest('.inner');
-    if (box && !anim && !spent) {
+    if (box && !ride && !spent) {
       const room = e.deltaY > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop;
       if (room > 1) return;
     }
     e.preventDefault();
-    if (anim || spent) return;
+    if (ride || spent) return;
     sum += e.deltaY * (e.deltaMode ? 30 : 1);
     if (Math.abs(sum) > 30) { spent = true; go(base() + Math.sign(sum)); }
   }, { passive: false });
@@ -129,16 +169,23 @@
     if (i >= 0 && target === null && i !== base()) go(i);
   });
 
-  addEventListener('resize', () => { const i = target ?? current; halt(); fit(); measure(); scroller.scrollLeft = i * stop; if (!live()) scenery.resized(() => scroller.scrollLeft); paint(); });
+  addEventListener('resize', () => { const i = target ?? current; halt(); fit(); measure(); scroller.scrollLeft = i * stop; if (!live()) window.scenery?.resized(() => scroller.scrollLeft); paint(); });
 
   // No WebGL, or the 3D files did not arrive: use the drawn scenery instead.
-  const drawn = () => { root.classList.remove('is-3d'); fit(); measure(); scroller.scrollLeft = current * stop; scenery.build(); document.fonts.ready.then(() => { scenery.build(); paint(); }); };
+  const load = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
+  const drawn = async () => {
+    root.classList.remove('is-3d'); window.world = null; fit(); measure(); scroller.scrollLeft = current * stop;
+    if (!window.scenery) await Promise.all([load('train.js'), load('scenery.js')]);
+    glints = $('.glints i'); dest = $$('.dest'); show('Now at', nameOf(current));
+    scenery.build(); paint(); document.fonts.ready.then(() => { scenery.build(); paint(); });
+  };
+  root.classList.add('rides');                      // from here on, sideways swipes are ours (see style.css)
   fit(); measure();
   if (live()) {
     import('./world/main.js').catch(e => { console.warn('3D backdrop unavailable, using the drawn one.', e); drawn(); });
     addEventListener('world-failed', drawn);
   } else drawn();
   const first = stations.findIndex(s => s.id === location.hash.slice(1));
-  if (first > 0) go(first, true);
+  if (first > 0) go(first, 'now');
   paint();
 })();

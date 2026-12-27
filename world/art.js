@@ -46,4 +46,4 @@ export const mural = name => paint('mural-' + name, NX * CELL, NY * CELL, (g, w,
   for (let i = 0; i < NX; i++) for (const e of [0, 1, 2, NY - 3, NY - 2, NY - 1]) { q.fillStyle = edge(i, e, NY); q.fillRect(i, e, 1, 1); } for (let i = 0; i < NY; i++) for (const e of [0, 1, 2, NX - 3, NX - 2, NX - 1]) { q.fillStyle = edge(i, e, NX); q.fillRect(e, i, 1, 1); }
   const d = q.getImageData(0, 0, NX, NY).data; g.fillStyle = '#3c342e'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = (y * NX + x) * 4, k = .78 + r() * .3; g.fillStyle = `rgb(${d[i] * k | 0},${d[i + 1] * k | 0},${d[i + 2] * k | 0})`; g.fillRect(x * CELL + .6 + r(), y * CELL + .6 + r(), CELL - 2.2, CELL - 2.2); }
-}, { repeat: false });
+}, { repeat: false, later: true });

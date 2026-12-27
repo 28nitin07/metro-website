@@ -24,7 +24,7 @@ function sheet(x0, x1, y0, y1, z, size, shade) {
 const slab = (w, h, d, x, y, z, s = 3) => { const g = cube(w, h, d, x, y, z), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const nx = Math.abs(n.getX(i)) > .5, ny = Math.abs(n.getY(i)) > .5; uv.setXY(i, (nx ? p.getZ(i) : p.getX(i)) / s, (ny ? p.getZ(i) : p.getY(i)) / s); } return g; };
 
 // Riveted I-beam
-const rivet = new THREE.IcosahedronGeometry(.028, 0);
+const rivet = new THREE.OctahedronGeometry(.03, 0);
 export function beam(x, z, y0, y1, k = 1) {
   const h = y1 - y0, m = (y0 + y1) / 2, g = [cube(.36 * k, h, .045, x, m, z + .17 * k), cube(.36 * k, h, .045, x, m, z - .17 * k), cube(.045, h, .32 * k, x, m, z), cube(.5 * k, .5, .5 * k, x, y0 + .25, z)].map(flat);
   for (let y = y0 + .8; y < y1 - .1; y += .34) for (const s of [-1, 1]) g.push(flat(rivet.clone().translate(x + s * .13 * k, y, z + .17 * k + .026)));

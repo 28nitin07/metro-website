@@ -80,14 +80,15 @@ export class Train extends THREE.Group {
         add('tube', at(new THREE.BoxGeometry(.34, .035, .02), x + d, 3.085, 1.51));
       }
       add('pole', at(new THREE.CylinderGeometry(.018, .018, len - .6, 6).rotateZ(Math.PI / 2), mid, 2.86, .62)); add('pole', at(new THREE.CylinderGeometry(.018, .018, len - .6, 6).rotateZ(Math.PI / 2), mid, 2.86, -.62));
-      for (let h = .5; h < len - .4; h += .52) for (const z of [-.62, .62]) add('yellow', at(new THREE.TorusGeometry(.065, .014, 5, 10), x + h, 2.7, z));
+      for (let h = .5; h < len - .4; h += .52) for (const z of [-.62, .62]) add('yellow', at(new THREE.TorusGeometry(.065, .014, 3, 8), x + h, 2.7, z));
       for (const b of front ? [2.9, 12.6] : [2.9, 13.1]) {
         add('frame', at(new THREE.BoxGeometry(3, .2, .16), x + b, .52, 1.12)); add('frame', at(new THREE.BoxGeometry(.7, .34, 2.2), x + b, .55, 0));
         for (const s of [-1, 1]) { add('frame', at(new THREE.BoxGeometry(.42, .34, .2), x + b + s * 1, .46, 1.16)); for (let k = 0; k < 4; k++) add('pole', at(new THREE.TorusGeometry(.085, .02, 5, 12).rotateX(Math.PI / 2), x + b + s * .28, .5 + k * .055, 1.16)); this.wheels.push([x + b + s, .43]); }
       }
       for (const [bx, w, h] of [[5.6, 1.5, .42], [7.4, 1.6, .5], [9.3, 1.4, .36], [10.7, .9, .46]]) add('dark', at(new THREE.BoxGeometry(w, h, 2.3), x + bx, .72 - h / 2, 0));
     }
-    const mesh = (g, m, parent = this) => { const k = new THREE.Mesh(g, m); k.layers.enable(1); k.castShadow = m !== M.glass; k.receiveShadow = true; parent.add(k); return k; };
+    const OUTSIDE = new Set([M.steel, M.nose, M.roof, M.dark, M.leaf, M.frame, M.rubber]);          // the only parts that need shadows and reflections
+    const mesh = (g, m, parent = this) => { const k = new THREE.Mesh(g, m), shell = OUTSIDE.has(m); if (shell || m === M.glass || m === M.wall) k.layers.enable(1); k.castShadow = shell; k.receiveShadow = true; parent.add(k); return k; };
     for (const k in by) mesh(join(by[k]), M[k]).renderOrder = k === 'glass' ? 3 : 0;
     if (riders.length) mesh(merge(riders), clothInside);
     this.doors = ['l', 'r'].map(k => { const g = new THREE.Group(); for (const m in leaves[k]) mesh(join(leaves[k][m]), M[m], g).renderOrder = m === 'glass' ? 4 : 0; this.add(g); return g; });

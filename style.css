@@ -240,7 +240,9 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 /* ---- Live 3D world ---- */
 .live{position:fixed;inset:0 auto auto 0;width:100vw;height:100svh;opacity:0;transition:opacity .6s ease-out}
 .live.ready{opacity:1}
-.is-3d body{background:linear-gradient(#a9cde0,#e9ebe2 70%)}
+/* The same sky and sun the 3D world paints, so there is a picture from the very first moment */
+.is-3d body{background:radial-gradient(circle at 60% 40%,#ffd36b 0 27svh,transparent 27.2svh),radial-gradient(circle at 60% 40%,rgb(255 230 173/.5) 0 35.6svh,transparent 35.8svh),radial-gradient(circle at 60% 40%,rgb(255 230 173/.24) 0 43.7svh,transparent 43.9svh),linear-gradient(#4fadc2,#a8dbd4 38%,#ffd9a8 72%,#f0c08a)}
+.rides :is(.scroller,.scroller *){touch-action:pan-y pinch-zoom}
 .is-3d .scroller{position:relative;z-index:1}
 .is-3d :is(.sky,.viaduct,.earth,.wall,.train,.platform),.is-3d .station::before{display:none}
 .is-3d .station{background:none;grid-row:1}

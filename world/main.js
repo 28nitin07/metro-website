@@ -16,18 +16,18 @@ const small = matchMedia('(max-width:760px), (pointer:coarse)').matches;
 const canvas = document.createElement('canvas'); canvas.className = 'live'; canvas.setAttribute('aria-hidden', 'true');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
-let dpr = Math.min(devicePixelRatio || 1, 1.5), painter = buildPainter(gl, small);
+let dpr = Math.min(devicePixelRatio || 1, small ? 1.35 : 1.5), painter = buildPainter(gl, small);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(1); camera.layers.enable(1);
 scene.fog = new THREE.Fog('#dfe6e2', 40, 420);
 
 // ---- Sky with drifting clouds ----
 const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  depthTest: false, depthWrite: false, uniforms: { t: { value: 0 }, x: { value: 0 }, asp: { value: 1 }, dusk: { value: 0 }, hz: { value: .25 }, sun: { value: new THREE.Vector2(.5, .4) } },
+  depthWrite: false, uniforms: { t: { value: 0 }, x: { value: 0 }, asp: { value: 1 }, dusk: { value: 0 }, hz: { value: .25 }, sun: { value: new THREE.Vector2(.5, .4) } },
   vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}',
   fragmentShader: `varying vec2 u;uniform float t,x,asp,dusk,hz;uniform vec2 sun;
     float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<${small ? 4 : 6};i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<${small ? 3 : 4};i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
     vec3 L(vec3 c){return pow(c,vec3(2.2));}
     void main(){ float y=clamp((u.y-hz)/(1.-hz),0.,1.);
       vec2 wv=vec2((u.x-.5)*asp+x*.5,y); float warp=fbm(wv*2.2+t*.006); vec2 fl=vec2(cos((warp-.5)*3.4),sin((warp-.5)*3.4)); float stroke=n(vec2(dot(wv,fl)*7.,dot(wv,vec2(-fl.y,fl.x))*62.))-.5; float yy=clamp(y+(warp-.5)*.16+stroke*.09,0.,1.2);
@@ -41,7 +41,7 @@ const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMateri
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-    }` })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+    }` })); sky.frustumCulled = false; sky.renderOrder = 10; scene.add(sky);      // drawn after the solid things, so only the sky you can see is painted
 
 // ---- Light ----
 const key = new THREE.DirectionalLight('#fff', 3), fill = new THREE.HemisphereLight('#dcecf5', '#8d8068', 1.2), front = new THREE.DirectionalLight('#fff', .5), lamp = new THREE.PointLight('#ffb866', 0, 16, 1.4);
@@ -88,7 +88,8 @@ function board(left, here) {
 }
 
 // ---- Build ----
-const envs = { day: surroundings('day'), under: surroundings('under'), dusk: surroundings('dusk') }, train = new Train(small ? 2 : 3); scene.add(train);
+const envs = {}, envFor = k => envs[k] ||= surroundings(k), breathe = () => new Promise(r => setTimeout(r)), fonts = document.fonts.ready.then(() => Promise.all(['700 60px "Anek Latin"', '800 60px Doto'].map(f => document.fonts.load(f))));
+const train = new Train(small ? 2 : 3); scene.add(train);
 const expresses = [buildExpress(train), buildExpress(train)]; expresses.forEach(e => scene.add(e));
 let set = null, mirrorT = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 0 });
 function build() {
@@ -142,8 +143,11 @@ function step(dt) {
   const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, 4);
   painter.mood(ink1.lerpColors(night ? PIGMENT.dusk[0] : PIGMENT.day[0], PIGMENT.under[0], under), ink2.lerpColors(night ? PIGMENT.dusk[1] : PIGMENT.day[1], PIGMENT.under[1], under));
   mixMood(night ? MOODS.dusk : MOODS.day, MOODS.under, under);
-  const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envs[want]; } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
+  const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envFor(want); } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
   key.target.position.set(cam, 1, 2); key.position.set(cam + key.userData.dir[0] * 2, 1 + key.userData.dir[1] * 2, 2 + key.userData.dir[2] * 2); front.position.set(cam - 8, 19, 30); front.target.position.set(cam, 3, 0);
+  // Move the shadow camera in whole shadow pixels, or every shadow edge crawls while the train runs
+  const back = new THREE.Vector3(...key.userData.dir).normalize(), right = new THREE.Vector3(0, 1, 0).cross(back).normalize(), upward = back.clone().cross(right), grid = (view.W + 14) / key.shadow.mapSize.x, gridY = 28 / key.shadow.mapSize.y, nudge = new THREE.Vector3();
+  for (const [axis, g] of [[right, grid], [upward, gridY]]) { const q = axis.dot(key.target.position); nudge.addScaledVector(axis, Math.round(q / g) * g - q); } key.target.position.add(nudge); key.position.add(nudge);
   const sc = key.shadow.camera, w = view.W / 2 + 7; if (sc.right !== w) { sc.left = -w; sc.right = w; sc.top = 14; sc.bottom = -14; sc.near = 4; sc.far = 80; sc.updateProjectionMatrix(); }
   let near = null, best = 1e9; if (under > .05) for (const l of set.st.lamps) { const q = Math.abs(l[0] - cam); if (l[1] < 8 && q < best) { best = q; near = l; } } if (near) lamp.position.set(near[0], 5.6, 6.2); lamp.intensity = near ? 60 * under * smoothstep(9 - best, 0, 7) : 0;
 
@@ -151,7 +155,7 @@ function step(dt) {
   train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || p < 1.7 || p > 3.3;
   const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4 - p) * .3 : .60 - p * .22, night ? .47 : .60);
   const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
-  set.st.under.visible = p > .9 && p < 4.1; set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
+  set.st.under.visible = p > .9 && p < 4.1; if (p > 1.05 && p < 3.95) while (T.pending.length) T.pending.shift()(); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
   set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });
 
   // Express: over the city outdoors, through the centre tracks underground
@@ -163,11 +167,20 @@ function draw() {
   gl.info.reset(); const sh = gl.shadowMap.autoUpdate; sky.visible && (sky.material.visible = true);
   gl.setRenderTarget(mirrorT); gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; painter.draw(scene, camera, scroller.scrollLeft / view.vh, t); gl.shadowMap.autoUpdate = sh;
 }
+let chores = [], idle = 0, tried = null, tuned = false;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
-  if (paused && !dirty && scroller.scrollLeft * view.k === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) return; dirty = false;
+  requestAnimationFrame(frame); window.travel?.(now); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
+  if (paused && !dirty && scroller.scrollLeft * view.k === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) { if (chores.length && ++idle % 4 === 0) chores.shift()(); return; } dirty = false;
   step(calm.matches ? 1 : dt); draw();
-  if (raw < 200 && document.visibilityState === 'visible') { slow += raw; if (++count === 50) { const ms = slow / 50; slow = count = 0; if (ms > 24 && dpr > .75) { dpr = Math.max(.75, dpr * .82); size(); } } }   // keep it smooth on slower machines
+  const still = body.dataset.state === 'stopped';
+  if (still && !window.busy?.() && chores.length) { if (++idle % 4 === 0) chores.shift()(); slow = count = 0; return; }
+  // Too slow for this machine? Draw fewer pixels. Only resize while standing at a station: doing it mid-ride would itself be a stutter.
+  if (raw < 200 && document.visibilityState === 'visible') { slow += raw; count++; }
+  if (count >= 60 && still) {
+    const ms = slow / count; slow = count = 0;
+    if (tried && ms > tried.ms * .93) { dpr = tried.dpr; tuned = true; tried = null; size(); }                         // no gain, so something else sets the pace (a battery saver, say)
+    else if (ms > 18.5 && dpr > .75 && !tuned) { tried = { ms, dpr }; dpr = Math.max(.75, dpr * .84); size(); } else tried = null;
+  }
 }
 
 setInterval(() => { if (paused) dirty = true; }, 15000);          // the clock still keeps time while motion is off
@@ -176,8 +189,29 @@ const label = () => { button.setAttribute('aria-label', paused ? 'Play backgroun
 button?.addEventListener('click', () => { paused = !paused; dirty = true; label(); });
 calm.addEventListener('change', () => { paused = calm.matches; dirty = true; label(); });
 
-await document.fonts.ready; await Promise.all(['700 60px "Anek Latin"', '800 60px Doto'].map(f => document.fonts.load(f)));
-build(); let wait = 0; new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { const v = view3d(); if (Math.abs(v.W - view.W) > .01 || v.vh !== view.vh) { build(); dirty = true; } }, 180); }).observe(scroller);
+// ---- Start: get the first station on screen, then quietly prepare the rest ----
+const seen = { traverse: f => scene.traverseVisible(f), traverseVisible() {} };          // what this station needs, and nothing else
+const compile = what => { gl.setRenderTarget(painter.raw); const done = gl.compileAsync(what, camera, scene); gl.setRenderTarget(null); return done; };
+// Draw a hidden part of the line into a tiny buffer once, so its shapes are already on the graphics chip when you ride in.
+const tiny = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+function preload(o) {
+  if (!o.parent) return; const undo = []; for (let q = o; q && q !== scene; q = q.parent) { undo.push([q, q.visible]); q.visible = true; }
+  const loose = []; o.traverse(m => { if (m.frustumCulled) { m.frustumCulled = false; loose.push(m); } }); const sh = gl.shadowMap.autoUpdate; gl.shadowMap.autoUpdate = false;
+  gl.setRenderTarget(tiny); gl.render(scene, camera); gl.setRenderTarget(null); gl.shadowMap.autoUpdate = sh; loose.forEach(m => { m.frustumCulled = true; }); undo.forEach(([q, v]) => { q.visible = v; });
+}
+function prepare() {
+  const parts = [set.st.under, ...set.crowd.root.children, ...set.duskG.map(g => g.root), ...set.dayG.map(g => g.root), ...set.boards, expresses[0]], maps = new Set();
+  chores = [...T.pending.splice(0), () => envFor('under'), () => envFor('dusk')];
+  chores.push(() => { scene.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) if (m[k]?.isTexture && m[k].image) maps.add(m[k]); }); chores.unshift(...[...maps].map(t => () => gl.initTexture(t))); }, ...parts.map(o => () => preload(o)));
+}
+// Ask every finished shader for its inputs up front. Asking between draws makes the page wait for the graphics chip each time.
+const settle = () => gl.info.programs.forEach(p => { p.getUniforms(); p.getAttributes(); });
+await breathe(); { const p = scroller.scrollLeft / view3d().stop; scene.environment = envFor(env = p > 1.48 && p < 3.53 ? 'under' : p > 2.5 ? 'dusk' : 'day'); } await breathe();
+const early = [...painter.compile(), compile({ traverse: f => train.traverse(f), traverseVisible() {} })];          // these can cook while the fonts arrive
+await fonts; build(); await breathe(); let wait = 0; new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { const v = view3d(); if (Math.abs(v.W - view.W) > .01 || v.vh !== view.vh) { build(); if (window.world) prepare(); dirty = true; } }, 180); }).observe(scroller);
 canvas.addEventListener('webglcontextlost', () => { canvas.remove(); dispatchEvent(new Event('world-failed')); });
+step(.016); await Promise.all([...early, compile(seen)]); gl.setRenderTarget(null); settle(); await breathe();
 body.prepend(canvas); step(.016); draw(); label(); button.hidden = false; requestAnimationFrame(() => canvas.classList.add('ready')); requestAnimationFrame(frame);
 window.world = { gl, scene, get view() { return view; }, get words() { return words; }, get dpr() { return dpr; }, build, tick(s = 1 / 60, n = 1) { while (n--) step(s); draw(); } };
+// The remaining shaders are prepared in the background while the first station is already moving.
+setTimeout(() => compile(scene).then(() => { settle(); prepare(); }), 250);

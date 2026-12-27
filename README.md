@@ -16,7 +16,7 @@ There is no build step.
 |---|---|
 | `index.html` | The words, one `<section>` per station |
 | `style.css` | Layout, materials and light |
-| `script.js` | Travel: keys, wheel, links and doors |
+| `script.js` | Travel: keys, wheel, swipes, links and doors |
 | `world/main.js` | The live 3D backdrop: camera, light, sky, reflections, frame loop |
 | `world/paint.js` | Turns each 3D frame into an illustration: brushwork, ink lines, pigment |
 | `world/art.js` | Truck-art train panels and the two tunnel mosaics |
@@ -31,6 +31,8 @@ The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The sta
 
 - Motion stops for visitors who ask their device for less of it, and anyone can use the pause button.
 - Buildings measure the page first and stay below its words, so longer text is safe.
+- The first station appears first; the tunnels and the evening city are prepared quietly while you read. On slower devices the picture gets a little softer, never mid-ride.
+- The list of files at the top of `index.html` lets browsers fetch everything at once. Add new `world/` files there, and change the three.js version in every place it appears.
 - Add `?flat` to the address to see the drawn version.
 
 ## Edit it

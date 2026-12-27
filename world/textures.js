@@ -4,11 +4,12 @@ import { truckArt, RED, GOLD, CREAM, TEAL, INK } from './art.js';
 
 export const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const cache = new Map();
-export function paint(key, w, h, draw, { data = false, repeat = true } = {}) {
+export const pending = [];          // tunnel artwork, painted after the first station is on screen
+export function paint(key, w, h, draw, { data = false, repeat = true, later = false } = {}) {
   if (cache.has(key)) return cache.get(key);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h, rng(key.length * 97 + w));
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(c), go = () => { draw(c.getContext('2d'), w, h, rng(key.length * 97 + w)); t.needsUpdate = true; };
+  later ? pending.push(go) : go();
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (!data) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8; cache.set(key, t); return t;
@@ -35,11 +36,11 @@ export const tile = () => paint('tile', 1024, 1024, (g, w, h, r) => {
     if (seed() < .07) { g.strokeStyle = 'rgba(60,48,30,.5)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + 10 + seed() * 60, y + 2); g.lineTo(x + 30 + seed() * 80, y + th - 3); g.stroke(); }
   }
   grime(g, w, h, r, 16, 'rgba(82,62,30,.12)', 190);
-});
+}, { later: true });
 export const tileBump = () => paint('tileBump', 512, 512, (g, w, h) => {
   box(g, '#000', 0, 0, w, h);
   for (let row = 0; row < 16; row++) for (let i = -1; i < 8; i++) { const x = i * 64 + (row % 2) * 32, y = row * 32; box(g, '#999', x + 1, y + 1, 62, 30); box(g, '#fff', x + 3, y + 3, 58, 26); }
-}, { data: true });
+}, { data: true, later: true });
 
 // Mosaic border: small stones laid as a jaali star, in the station's own colours
 export const mosaic = (key, [field, star, line]) => paint('mosaic' + key, 1024, 256, (g, w, h, r) => {
@@ -51,7 +52,7 @@ export const mosaic = (key, [field, star, line]) => paint('mosaic' + key, 1024, 
     else if (d < 2.5) c = line; else if (Math.min(d / 1.36, m) < 4.2) c = star; else if (Math.min(d / 1.36, m) < 5.1) c = '#e9dfc6'; else if (d > 12) c = line;
     g.fillStyle = tone(c, (r() - .5) * .13); g.fillRect(x * s + 1.2, y * s + 1.2, s - 2.4, s - 2.4); box(g, 'rgba(255,255,255,.18)', x * s + 2, y * s + 2, s - 5, 2);
   }
-});
+}, { later: true });
 
 export const concrete = () => paint('concrete', 1024, 1024, (g, w, h, r) => {
   box(g, '#77736a', 0, 0, w, h); speckle(g, w, h, r, 26000, 'rgba(30,28,24,.16)', 'rgba(235,228,210,.12)', 3);
