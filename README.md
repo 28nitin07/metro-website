@@ -10,7 +10,15 @@ python3 -m http.server 4173
 
 Then open http://localhost:4173.
 
-There is no build step: the site is `index.html`, `style.css` and `script.js`.
+There is no build step.
+
+| File | What it does |
+|---|---|
+| `index.html` | The words, one `<section>` per station |
+| `style.css` | Layout, materials and light |
+| `train.js` | Draws the train and its passengers |
+| `scenery.js` | Paints the skyline, landmarks and trees |
+| `script.js` | Travel: keys, wheel, links and doors |
 
 ## Edit it
 
