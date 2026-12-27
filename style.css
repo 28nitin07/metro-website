@@ -9,8 +9,8 @@
   --pad:clamp(20px,5vw,80px);
   --foot:calc(var(--track) + var(--train)*1.12 + 14px);
   --roof:16px;
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1.6 0 0 0 -.62'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
-  --granite:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.5 0 0 0 -.02  1.5 0 0 0 0  1.5 0 0 0 .02  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)' opacity='.2'/%3E%3C/svg%3E");
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  1 0 0 0 -.42'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23f)'/%3E%3C/svg%3E");
+  --granite:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.5' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.5 0 0 0 -.02  1.5 0 0 0 0  1.5 0 0 0 .02  0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23f)' opacity='.13'/%3E%3C/svg%3E");
   --rock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='500'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .045' numOctaves='5' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08  0 0 0 0 .04  0 0 0 0 .02  2.6 0 0 0 -1'/%3E%3C/filter%3E%3Crect width='600' height='500' filter='url(%23f)'/%3E%3C/svg%3E");
   --clouds:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='700'%3E%3Cfilter id='f' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0022 .0075' numOctaves='6' seed='12' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  3.4 0 0 0 -1.62'/%3E%3C/filter%3E%3Crect width='1600' height='700' filter='url(%23f)'/%3E%3C/svg%3E");
 }
@@ -51,9 +51,9 @@ ul,ol{list-style:none;padding:0}
 /* Sky: haze thickens toward the horizon */
 .sky{grid-column:1/-1;position:sticky;left:0;width:100vw;overflow:hidden;background:linear-gradient(#8fbfdb,#bfdae6 38%,#e6e8df 72%,#efe2c8)}
 [data-time=dusk] .sky{background:linear-gradient(#dc935f,#efa96c 34%,#fbc985 62%,#ffe3ae)}
-.clouds{position:absolute;inset:0 0 20%;background:var(--clouds) 0 0/1600px 700px;opacity:.8;mask:linear-gradient(#000 30%,transparent)}
-[data-time=dusk] .clouds{opacity:.34}
-.sun{position:absolute;display:none;left:42%;bottom:21%;width:min(26svh,220px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff8dc 0 34%,#ffe9a8 36%,rgb(255 226 150/.5) 40%,rgb(255 214 130/0) 70%);scale:1.8}
+.clouds{position:absolute;inset:0 0 20%;background:var(--clouds) 0 0/1600px 700px;opacity:.5;mask:linear-gradient(#000 30%,transparent)}
+[data-time=dusk] .clouds{opacity:.2}
+.sun{position:absolute;display:none;left:42%;bottom:21%;width:var(--sun,200px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff8dc 0 34%,#ffe9a8 36%,rgb(255 226 150/.5) 40%,rgb(255 214 130/0) 70%);scale:1.8}
 [data-time=dusk] .sun{display:block}
 .layer{position:absolute;left:0;bottom:12px;will-change:transform;visibility:hidden}
 [data-time=day] .layer.day,[data-time=dusk] .layer.dusk{visibility:visible}
@@ -87,7 +87,7 @@ ul,ol{list-style:none;padding:0}
 .wall{z-index:1;background:
   linear-gradient(transparent calc(100% - var(--track)),#dfe5e7 0 calc(100% - var(--track) + 1px),#6b777d 0 calc(100% - var(--track) + 5px),#15110f 0),
   linear-gradient(rgb(255 255 255/.12),transparent 30%,rgb(0 0 0/.5) 82%),
-  radial-gradient(ellipse 60% 100% at 50% 0,rgb(255 240 200/.3),transparent 70%) calc(var(--head)*0) var(--head)/33.34% 62% repeat-x,
+  radial-gradient(ellipse 60% 100% at 50% 0,rgb(255 240 200/.17),transparent 70%) calc(var(--head)*0) var(--head)/33.34% 62% repeat-x,
   var(--tiles),var(--w)}
 .green{--w:#14504b;--tiles:
   linear-gradient(rgb(255 255 255/.2) 1px,transparent 1px 58px,rgb(0 0 0/.45) 58px) 0 0/120px 60px,
@@ -118,7 +118,7 @@ ul,ol{list-style:none;padding:0}
 .sign::before{content:"";position:absolute;left:18%;right:18%;bottom:100%;height:22px;background:linear-gradient(90deg,#4d585e,#eef2f3 45%,#5d686e) left/5px 100% no-repeat,linear-gradient(90deg,#4d585e,#eef2f3 45%,#5d686e) right/5px 100% no-repeat}
 
 .home{display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2.6svh,28px)}
-h1{font-size:min(21vw,34svh);line-height:.92;font-weight:800;font-stretch:115%;letter-spacing:-.03em;margin-left:-.04em;white-space:nowrap}
+h1{width:fit-content;font-size:min(21vw,34svh);line-height:.92;font-weight:800;font-stretch:115%;letter-spacing:-.03em;margin-left:-.04em;white-space:nowrap}
 h1 [lang=hi]{font-size:.5em;font-weight:600;letter-spacing:0;font-stretch:100%}
 .intro{display:flex;align-items:center;gap:20px 48px;flex-wrap:wrap}
 .intro p{font-size:clamp(20px,1.9vw,27px);line-height:1.35;max-width:24em;text-wrap:pretty}
@@ -196,7 +196,6 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
   radial-gradient(circle at 42% 36%,#ffe98f 0 1.6px,#e0a500 2.6px 3.6px,rgb(120 80 0/.45) 4.2px,transparent 5px) 0 5px/var(--dome) var(--dome) repeat-x,
   linear-gradient(transparent 5px,#f7bf08 5px 18px,#96700a 18px 19px,transparent 19px),
   linear-gradient(transparent 19px,rgb(255 255 255/.5) 20px,transparent 70%),
-  linear-gradient(90deg,transparent calc(100% - 2px),rgb(40 50 56/.5) 0) 0 0/240px 100%,
   var(--granite),#c9cfd1}
 
 @media (max-width:760px){
