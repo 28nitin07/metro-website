@@ -66,10 +66,10 @@ function surroundings(kind) {
 }
 
 // ---- Measure the page: buildings must stay below its words ----
-const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .map, .led, .gates, .back';
+const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .map, .led, .gates, .posts, .back';
 let view, words;
 function readPage() {
-  const v = view3d(); v.D = D; v.eye = EYE; v.S = v.stop * v.k; v.cam = i => i * v.S + v.W / 2;
+  const v = view3d(); v.D = D; v.eye = EYE; v.S = v.stop * v.k; v.n = stations.length; v.cam = i => i * v.S + v.W / 2;
   words = stations.map(s => { const o = s.getBoundingClientRect(); return [...s.querySelectorAll(WORDS)].map(e => { const r = e.getBoundingClientRect(), x = (r.left - o.left) * v.k - v.W / 2; return { x0: x - .5, x1: x + r.width * v.k + .5, y0: v.yb + (v.vh - r.bottom) * v.k - .35, y1: v.yb + (v.vh - r.top) * v.k + .3 }; }).filter(r => r.y1 - r.y0 > .7); });
   return v;
 }
@@ -94,20 +94,20 @@ const expresses = [buildExpress(train), buildExpress(train)]; expresses.forEach(
 let set = null, mirrorT = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 0 });
 function build() {
   if (set) { set.all.forEach(p => { scene.remove(p.root); (p.dispose || (() => p.root.traverse(m => { m.geometry?.dispose?.(); })))(); }); set.boards.forEach(b => scene.remove(b)); }
-  view = readPage(); const v = view, d0 = v.cam(0) - v.W * 1.2, d1 = 2 * v.S, e0 = 3 * v.S + v.W * .6, e1 = v.cam(4) + v.W * 1.5;
+  view = readPage(); const v = view, d0 = v.cam(0) - v.W * 1.2, d1 = 2 * v.S, e0 = 3 * v.S + v.W * .6, e1 = v.cam(5) + v.W * 1.5;
   // The departures board hangs top right, unless a page's words need the room. Roof lamps hang in the gap between it and the name sign.
   const bw = Math.min(4.6, v.W * .29), bh = bw / 3, bx = v.W / 2 - v.pad - bw, edge = v.top - v.head * v.k - .25, hasBoard = i => !words[i].some(w => w.x1 > bx - .2 && w.y1 - .3 > edge - bh - .4);
   v.roofGap = i => hasBoard(i) ? [Math.max(-v.W / 2, ...words[i].filter(w => w.x1 < bx && w.y1 > edge - .9).map(w => w.x1)), bx - .1] : null;
-  const st = buildStations(v, names, small), day = buildCity(v, false, [0, 1], roofFor([0, 1]), small), dusk = buildCity(v, true, [4], roofFor([4]), small), crowd = buildCrowd(v, small);
+  const st = buildStations(v, names, small), day = buildCity(v, false, [0, 1], roofFor([0, 1]), small), dusk = buildCity(v, true, [4, 5], roofFor([4, 5]), small), crowd = buildCrowd(v, small);
   const lanes = [[-19.2, 4.45, 8.5, 9, 1], [-22.2, 4.45, -10, 9, 1], [-26.5, -3, 6, 7], [-29, -3, -7, 8]];
   const cars = buildTraffic(lanes, d0 - 30, d1 + 20, false, small), carsE = buildTraffic(lanes, e0 - 30, e1 + 20, true, small);
   for (const [g, a, b, tone] of [[day.root, d0 - 40, d1 + 20, '#fbf6ea'], [dusk.root, e0 - 20, e1 + 40, '#d9c0ac']]) elevated(g, a, b, tone);
-  const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return c ? buildBirds(c[0], c[1] - 1.1, -34, n) : buildBirds(gap, 11.5, -9, v.tall ? 0 : n); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 + 1), birdsE = flock(4, small ? 6 : 10, v.cam(4) + v.W * 3);
+  const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return c ? buildBirds(c[0], c[1] - 1.1, -34, n) : buildBirds(gap, 11.5, -9, v.tall ? 0 : n); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 + 1), birdsE = flock(5, small ? 6 : 10, v.cam(5) + v.W * 3);
   const spots = [clearing(0, -18, 1.1, 1), clearing(0, -30, 1.2, -1), clearing(1, -22, 1.1, 1)].filter(Boolean), cols = [['#e8412c', '#ffc70a'], ['#2f9a8f', '#f4efe2'], ['#f2b80c', '#c4286b'], ['#d8325c', '#f4efe2']];
-  const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(4, -22, 1.1, 1), clearing(4, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
+  const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(5, -22, 1.1, 1), clearing(5, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
   const steam = buildSteam([[v.cam(0) + v.W * .62, -3, -15], [v.cam(1) - v.W * .7, -3, -17]]);
   const dayG = [day, cars, birds, kites, steam], duskG = [dusk, carsE, birdsE, kitesE], all = [st, crowd, ...dayG, ...duskG]; all.forEach(p => scene.add(p.root));
-  const boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bh, z = 4.6, f = D / (D - z); const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = hasBoard(i); scene.add(g); return g; });
+  const boards = names.map((_, i) => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bh, z = 4.6, f = D / (D - z); const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = hasBoard(i); scene.add(g); return g; });
   set = { st, crowd, dayG, duskG, all, boards, seen: new Set() }; size();
 }
 // Flyover and elevated railway in the middle distance
@@ -140,7 +140,7 @@ function step(dt) {
   const x = scroller.scrollLeft * view.k, p = x / view.S, cam = x + view.W / 2; if (prevX === null) prevX = x;
   const v = clamp((x - prevX) / Math.max(dt, .004), -70, 70); rolled += x - prevX; prevX = x; speed += (v - speed) * Math.min(1, dt * 9); lead += (clamp(speed * .055, -2.2, 2.2) - lead) * Math.min(1, dt * 4);
   if (!paused) { t += dt; eye.x += (eye.tx + Math.sin(t * .21) * .22 - eye.x) * Math.min(1, dt * 2.5); eye.y += (eye.ty + Math.sin(t * .17) * .05 - eye.y) * Math.min(1, dt * 2.5); }
-  const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, 4);
+  const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, names.length - 1);
   painter.mood(ink1.lerpColors(night ? PIGMENT.dusk[0] : PIGMENT.day[0], PIGMENT.under[0], under), ink2.lerpColors(night ? PIGMENT.dusk[1] : PIGMENT.day[1], PIGMENT.under[1], under));
   mixMood(night ? MOODS.dusk : MOODS.day, MOODS.under, under);
   const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envFor(want); } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
@@ -153,7 +153,7 @@ function step(dt) {
 
   const nose = cam + view.W * .5 / (D / (D - 4.5)) * (view.W < 12 ? .84 : .8) + lead; train.position.set(nose, 0, 3); train.say(stopped ? 'Now at' : 'Next', stopped ? names[here] : body.dataset.next || names[here]);
   train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || p < 1.7 || p > 3.3;
-  const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4 - p) * .3 : .60 - p * .22, night ? .47 : .60);
+  const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4.5 - p) * .2 : .60 - p * .22, night ? .47 : .60);
   const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
   set.st.under.visible = p > .9 && p < 4.1; if (p > 1.05 && p < 3.95) while (T.pending.length) T.pending.shift()(); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
   set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });

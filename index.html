@@ -45,6 +45,7 @@
       <li><a href="#about"><b></b><span>About</span><span lang="hi">परिचय</span></a></li>
       <li><a href="#work"><b></b><span>Work</span><span lang="hi">काम</span></a></li>
       <li><a href="#journey"><b></b><span>Journey</span><span lang="hi">सफ़र</span></a></li>
+      <li><a href="#blog"><b></b><span>Blog</span><span lang="hi">ब्लॉग</span></a></li>
       <li><a href="#contact"><b></b><span>Contact</span><span lang="hi">संपर्क</span></a></li>
     </ol>
   </nav>
@@ -69,7 +70,7 @@
     </div>
     <div class="wall sandstone" style="grid-column:7" aria-hidden="true"></div>
     <div class="earth up" style="grid-column:8" aria-hidden="true"><i class="soil"></i><i class="bore"></i></div>
-    <div class="viaduct" style="grid-column:8/10" aria-hidden="true"></div>
+    <div class="viaduct" style="grid-column:8/12" aria-hidden="true"></div>
 
     <!-- 1. Home -->
     <section class="station" id="home" data-name="Home" style="grid-column:1">
@@ -136,8 +137,30 @@
       </div>
     </section>
 
-    <!-- 5. Contact: the terminal, with exit gates -->
-    <section class="station" id="contact" data-name="Contact" style="grid-column:9">
+    <!-- 5. Blog: the three newest posts, printed as tickets. README.md explains how to add one. -->
+    <section class="station" id="blog" data-name="Blog" style="grid-column:9">
+      <div class="inner blog">
+        <h2 class="sign">Blog <span lang="hi">ब्लॉग</span></h2>
+        <ul class="posts">
+          <li><a class="ticket" href="blog/first-post.html">
+            <span class="stub"><span>[Date]</span><span>[5] min read</span></span>
+            <h3><span class="ph">[Newest post title]</span></h3>
+            <p><span class="ph">[One sentence on what it's about.]</span></p></a></li>
+          <li><a class="ticket">
+            <span class="stub"><span>[Date]</span><span>[5] min read</span></span>
+            <h3><span class="ph">[Second post title]</span></h3>
+            <p><span class="ph">[One sentence on what it's about.]</span></p></a></li>
+          <li><a class="ticket">
+            <span class="stub"><span>[Date]</span><span>[5] min read</span></span>
+            <h3><span class="ph">[Third post title]</span></h3>
+            <p><span class="ph">[One sentence on what it's about.]</span></p></a></li>
+        </ul>
+        <a class="back" href="blog/">All posts</a>
+      </div>
+    </section>
+
+    <!-- 6. Contact: the terminal, with exit gates -->
+    <section class="station" id="contact" data-name="Contact" style="grid-column:11">
       <div class="inner contact">
         <h2 class="sign">Contact <span lang="hi">संपर्क</span></h2>
         <p class="lead">This train terminates here. Pick an exit and say hello.</p>
@@ -159,6 +182,7 @@
     <div class="platform" style="grid-column:5" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
     <div class="platform" style="grid-column:7" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
     <div class="platform" style="grid-column:9" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
+    <div class="platform" style="grid-column:11" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
   </div>
 </main>
 

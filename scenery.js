@@ -142,7 +142,7 @@ window.scenery = (() => {
   const BASE = 12;                                                      // layers sit this far above the bottom edge
 
   // Where the words are, so nothing is painted behind them.
-  const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .gates, .back';
+  const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .gates, .posts, .back';
   function readPage() {
     blocks = [];
     document.querySelectorAll('.station').forEach((st, i) => {
@@ -179,7 +179,7 @@ window.scenery = (() => {
   }
   function layer(time, name, heightPct, haze, draw) {
     const dusk = time === 'dusk', travel = stop * (dusk ? 1.1 : 1.8) * SPEED[name], pad = dusk ? travel : 0;
-    const w = Math.ceil(vw + travel + 40), h = Math.ceil(vh * heightPct), dpr = Math.min(devicePixelRatio || 1, 2, 8000 / w);
+    const w = Math.ceil(vw + travel + (dusk ? stop * SPEED[name] : 0) + 40), h = Math.ceil(vh * heightPct), dpr = Math.min(devicePixelRatio || 1, 2, 8000 / w);
     const cv = document.createElement('canvas'), c = cv.getContext('2d');
     cv.width = w * dpr; cv.height = h * dpr; cv.className = `layer ${time}`; cv.dataset.name = name; cv.style.cssText = `width:${w}px;height:${h}px`;
     c.scale(dpr, dpr); draw(c, w, h, pad, dusk);
@@ -195,7 +195,7 @@ window.scenery = (() => {
     const st = document.querySelectorAll('.station'); stop = st[1].offsetLeft - st[0].offsetLeft;
     readPage();
     layers.splice(0).forEach(l => l.cv.remove());
-    const sunRoom = room('mid', true, stop * 1.1 * SPEED.mid, stop * 1.1 * SPEED.mid + vw * .36, stop * 1.1 * SPEED.mid + vw * .62);
+    const from = stop * 1.1 * SPEED.mid, sunRoom = Math.min(...[from, from + stop * SPEED.mid].map(x => room('mid', true, from, x + vw * .36, x + vw * .62)));      // Blog and Contact share one sunset
     sky.style.setProperty('--sun', `${Math.max(70, Math.min(vh * .26, 220, (sunRoom - vh * .2) / .95))}px`);
     for (const time of ['day', 'dusk']) {
       const r = seeded(time === 'day' ? 7 : 23), day = time === 'day';
@@ -210,7 +210,7 @@ window.scenery = (() => {
         if (day) {
           put(indiaGate, at(.68), .46, at(.08), at(.9));
           put(tomb, second + vw * .84, .42, second + vw * .4, second + vw * .95); put(lotus, second + vw * .4, .36, second + vw * .1, second + vw * .95);
-        } else { put(qutub, at(.91), .56, at(.5), at(.95)); put(indiaGate, at(.68), .4, at(.4), at(.9)); put(tomb, at(.22), .42, at(.08), at(.6)); }
+        } else { const end = f => at(f) + second; put(qutub, end(.91), .56, end(.5), end(.95)); put(indiaGate, end(.68), .4, end(.4), end(.9)); put(tomb, at(.7), .42, at(.08), at(.9)); }
       });
       // Closer than the other monuments, so it can stand tall at Home and be gone by About.
       if (day) layer(time, 'tower', .62, ['rgba(204,220,226,.3)', 'rgba(224,225,216,.46)'], c => monument(c, 'tower', qutub, [], false, 0, vw * .91, vh * .6, vw * .6, vw * .95));

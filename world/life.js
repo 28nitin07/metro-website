@@ -14,7 +14,7 @@ const box = (w, h, d, x, y, z, c) => tint(at(new THREE.BoxGeometry(w, h, d), x, 
 export function buildCrowd(view, small) {
   const root = new THREE.Group(), r = T.rng(23), groups = [];
   const bench = (x, z, parent) => { const g = [], w = 2.2; for (let i = 0; i < 4; i++) g.push(box(w, .035, .1, x, FLOOR + .46, z - .2 + i * .125, '#9a673c')); for (let i = 0; i < 3; i++) g.push(box(w, .1, .03, x, FLOOR + .62 + i * .15, z + .28, '#8b5a33')); for (const s of [-1, 0, 1]) g.push(box(.05, .46, .5, x + s * w * .46, FLOOR + .23, z, '#23282a'), box(.05, .55, .05, x + s * w * .46, FLOOR + .7, z + .25, '#23282a')); const m = new THREE.Mesh(join(g), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 })); m.castShadow = m.receiveShadow = true; m.layers.enable(1); parent.add(m); };
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < view.n; i++) {
     const g = new THREE.Group(), cam = view.cam(i), people = [], n = small ? 4 : Math.min(9, 5 + Math.round(view.W / 8)); root.add(g);
     const spots = []; for (let q = 0; q < n; q++) {
       const z = 6.5 + r() * 3.6, half = view.W / 2 / (view.D / (view.D - z)) * .92; let x, tries = 0; do x = cam + (r() * 2 - 1) * half; while (++tries < 30 && spots.some(s => Math.abs(s[0] - x) < 1.05)); spots.push([x, z]);

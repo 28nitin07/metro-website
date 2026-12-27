@@ -1,0 +1,74 @@
+/* Pages for reading. Same inks as the metro line, but no 3D, so they open at once. */
+:root{--ink:#17142a;--paper:#fff3d9;--yellow:#ffbf1f;--red:#dc3d2a;--teal:#127d84;--white:#fffaf0;--pad:clamp(20px,5vw,80px);--text:42rem}
+*,*::before,*::after{box-sizing:border-box;margin:0}
+html{scroll-padding-top:90px}
+body{min-height:100svh;display:flex;flex-direction:column;font:450 clamp(18px,1.4vw,21px)/1.65 "Anek Latin","Anek Devanagari",system-ui,sans-serif;color:var(--ink);background:var(--paper);-webkit-font-smoothing:antialiased}
+main{flex:1}
+a{color:inherit;text-underline-offset:4px;text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[lang=hi]{font-family:"Anek Devanagari","Kohinoor Devanagari",sans-serif}
+
+/* The line along the top */
+.strip{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;height:70px;padding:0 var(--pad);overflow:clip;background:var(--paper);border-bottom:3px solid var(--ink);font-size:17px;font-weight:700;line-height:1.15}
+.strip>a,.strip>.end{position:relative;z-index:1;display:grid;grid-template-rows:36px auto;text-decoration:none}
+.strip>.end{justify-items:end}
+.strip b{align-self:center;width:20px;height:20px;border-radius:50%;background:var(--paper);border:4px solid var(--ink)}
+.line{position:absolute;left:calc(var(--pad) + 10px);right:calc(var(--pad) + 10px);top:13px;height:10px;background:var(--yellow)}
+.line:last-child{right:0}
+.ride{display:none}
+.marker{position:absolute;left:-22px;top:-7px;width:44px;height:24px;border-radius:5px 12px 12px 5px;background:var(--ink)}
+.marker::after{content:"";position:absolute;inset:6px 11px 9px 6px;background:var(--yellow)}
+@supports (animation-timeline:scroll()){
+  .line{z-index:2;pointer-events:none;background:none}
+  .strip::before{content:"";position:absolute;left:calc(var(--pad) + 10px);right:calc(var(--pad) + 10px);top:13px;height:10px;background:var(--yellow)}
+  .strip:has(.line:last-child)::before{right:0}
+  .ride{display:block;position:absolute;inset:0;animation:ride linear both;animation-timeline:scroll(root)}
+}
+@keyframes ride{to{transform:translateX(100%)}}
+
+/* Title board, edged with the station awning */
+.title{position:relative;padding:clamp(36px,8vw,96px) var(--pad) clamp(58px,7vw,96px);background:var(--teal);color:var(--white)}
+.title::after{content:"";position:absolute;inset:100% 0 auto;height:26px;background:
+  radial-gradient(circle at 50% 0,var(--red) 12px,var(--ink) 12.5px 14.5px,transparent 15px) 0 0/90px 26px,
+  radial-gradient(circle at 50% 0,var(--white) 12px,var(--ink) 12.5px 14.5px,transparent 15px) 30px 0/90px 26px,
+  radial-gradient(circle at 50% 0,var(--yellow) 12px,var(--ink) 12.5px 14.5px,transparent 15px) 60px 0/90px 26px;border-top:3px solid var(--ink)}
+.title>div,.words,.stops,footer>div{max-width:var(--text);margin-inline:auto}
+h1{font-size:clamp(40px,6vw,76px);line-height:1.04;font-weight:800;font-stretch:110%;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:break-word}
+h1 [lang=hi]{font-weight:600;letter-spacing:0;font-size:.8em}
+.title p{margin-top:18px;font-weight:600}
+
+.words{padding:clamp(48px,7vw,88px) 0;margin-inline:max(var(--pad),50% - var(--text)/2)}
+.words>*+*{margin-top:1.2em}
+.lead{font-size:1.3em;line-height:1.45;font-weight:500;text-wrap:pretty}
+.words h2{margin-top:2em;font-size:1.6em;line-height:1.2;font-weight:750;text-wrap:balance}
+.words h2+*{margin-top:.6em}
+.words ul,.words ol{padding-left:1.4em}
+.words ul{list-style:square}
+.words li::marker{color:var(--red)}
+.words li+li{margin-top:.4em}
+blockquote{padding:20px 0;border-block:3px solid var(--ink);font-size:1.45em;line-height:1.3;font-weight:700;text-wrap:balance}
+code{font:.88em/1.5 ui-monospace,Menlo,Consolas,monospace;padding:.12em .35em;background:#f3dfb4}
+pre{overflow-x:auto;padding:18px 20px;background:var(--ink);color:var(--white)}
+pre code{padding:0;background:none}
+figure img{display:block;width:100%;height:auto;border:3px solid var(--ink)}
+figcaption{margin-top:8px;font-size:.88em}
+
+/* All posts: stops on a line */
+.stops{list-style:none;padding:clamp(48px,7vw,88px) 0;margin-inline:max(var(--pad),50% - var(--text)/2)}
+.stops li{position:relative;padding:0 0 44px 48px}
+.stops li::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:10px;background:var(--yellow)}
+.stops li:first-child::before{top:16px}
+.stops li:last-child{padding-bottom:0}
+.stops li:last-child:not(:first-child)::before{bottom:auto;height:16px}
+.stops li:only-child::before{display:none}
+.stops li::after{content:"";position:absolute;left:0;top:6px;width:24px;height:24px;border-radius:50%;background:var(--paper);border:5px solid var(--ink)}
+.stops h2{font-size:clamp(24px,2.6vw,34px);line-height:1.15;font-weight:750;text-wrap:balance}
+.stops p{margin-top:6px}
+.when{font-size:.88em;font-weight:600}
+
+footer{padding:30px var(--pad) max(30px,env(safe-area-inset-bottom));background:var(--ink);color:var(--white)}
+footer>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 28px;font-weight:700}
+footer a{display:inline-flex;align-items:center;min-height:48px}
+.go{padding:4px 22px 0;background:var(--yellow);color:var(--ink);text-decoration:none}
+footer :focus-visible{outline-color:var(--yellow)}
+@media (hover:hover) and (pointer:fine){.go:hover{background:var(--white)} .stops a:not(:hover){text-decoration-color:transparent}}

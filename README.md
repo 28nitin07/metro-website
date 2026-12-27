@@ -17,6 +17,7 @@ There is no build step.
 | `index.html` | The words, one `<section>` per station |
 | `style.css` | Layout, materials and light |
 | `script.js` | Travel: keys, wheel, swipes, links and doors |
+| `blog/` | One page per post, the list of all posts, and `blog.css` for both |
 | `world/main.js` | The live 3D backdrop: camera, light, sky, reflections, frame loop |
 | `world/paint.js` | Turns each 3D frame into an illustration: brushwork, ink lines, pigment |
 | `world/art.js` | Truck-art train panels and the two tunnel mosaics |
@@ -38,6 +39,14 @@ The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The sta
 ## Edit it
 
 Stand-in text is in [brackets]. Most of it is also marked `class="ph"` in `index.html`; remove the `<span class="ph">` around it once you fill it in.
+
+## Write a blog post
+
+1. Copy `blog/first-post.html` and name the copy after the post, for example `blog/why-metros.html`. Replace everything in [brackets].
+2. Add it to the top of the list in `blog/index.html`.
+3. In `index.html`, put it on the first ticket at the Blog station, move the others along and drop the oldest. The station shows three. A ticket only opens once it has an `href`.
+
+Post pages skip the 3D world, so they open quickly.
 
 ## Commits
 

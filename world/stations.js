@@ -34,7 +34,7 @@ export function beam(x, z, y0, y1, k = 1) {
 export function buildStations(view, names, small) {
   const { W, S, D } = view, under0 = view.top - view.head * view.k, CEIL = under0 - 1.37, up = 3 + (under0 - 3.16) / (D / (D - EDGE - .1)) - 10.62;   // roofs hang just below the route strip
   const root = new THREE.Group(), out = new THREE.Group(), under = new THREE.Group(), bins = new Map(), lamps = [], glows = [], gap = S - W; root.add(out, under);
-  const P1 = S + W + gap * .36, P2 = 3 * S + W + gap * .64, END = 4 * S + W + 40, START = -40, sf = z => D / (D - z);
+  const P1 = S + W + gap * .36, P2 = 3 * S + W + gap * .64, END = (view.n - 1) * S + W + 40, START = -40, sf = z => D / (D - z);
   const put = (mat, g, where = under) => { let b = bins.get(mat); if (!b) bins.set(mat, b = { list: [], where }); b.list.push(flat(g)); };
   const M = {
     rail: std({ color: '#aab2b5', metalness: .95, roughness: .3 }), tie: std({ color: '#3c3026', roughness: 1 }), bed: std({ map: T.concrete(), color: '#5d564c', roughness: 1 }), bedIn: std({ map: T.concrete(), color: '#4a443c', roughness: 1 }),
@@ -62,7 +62,7 @@ export function buildStations(view, names, small) {
 
   // ---- Platforms ----
   const floorGeo = [], signs = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < view.n; i++) {
     const inside = i === 2 || i === 3, x0 = i * S - .6, x1 = i * S + W + .6, len = x1 - x0, mid = (x0 + x1) / 2, cam = view.cam(i), home = inside ? under : out;
     put(M.concrete, slab(len, 1.3, .3, mid, .38, EDGE + .28), out); put(M.lip, slab(len, .1, .34, mid, FLOOR - .05, EDGE + .15), out);
     const t = new THREE.PlaneGeometry(len, .62).rotateX(-Math.PI / 2); at(t, mid, FLOOR + .002, EDGE + .63); const uv = t.attributes.uv; for (let q = 0; q < uv.count; q++) uv.setXY(q, uv.getX(q) * len / .62, uv.getY(q)); put(M.tactile, t, out);
@@ -113,7 +113,7 @@ export function buildStations(view, names, small) {
   for (const [x, y, z, i] of signs) { const m = new THREE.Mesh(new THREE.BoxGeometry(small ? .62 : .95, small ? .24 : .36, .03), [M.black, M.black, M.black, M.black, treat(new THREE.MeshBasicMaterial({ map: plate(i) }), .5), M.black]); m.position.set(x, y, z); m.layers.enable(1); (i === 2 || i === 3 ? under : out).add(m); }
 
   // ---- Signals: green while the train runs, red while it waits ----
-  const signals = [0, 1, 2, 3].map(i => {
+  const signals = Array.from({ length: view.n - 1 }, (_, i) => {
     const x = i * S + W + gap * .16, z = .55; put(M.black, cube(.09, 5.2, .09, x, 2.2, z), out); put(M.black, cube(.42, 1.1, .3, x, 4.75, z + .1), out);
     return [[5.02, '#ff3a22'], [4.5, '#35ff8a']].map(([y, c]) => { const m = new THREE.Mesh(new THREE.CircleGeometry(.12, 20), new THREE.MeshBasicMaterial({ color: c })), g = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.soft(), color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); m.position.set(x, y, z + .27); g.position.set(x, y, z + .3); g.scale.setScalar(1.1); out.add(m, g); return [m, g, new THREE.Color(c)]; });
   });

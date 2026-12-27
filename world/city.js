@@ -85,7 +85,7 @@ export function buildCity(view, dusk, stops, roofFor, small) {
     for (const [list, color] of make()) { const geo = join(list.map(q => { if (!q.attributes.uv) q.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2)); return q; })), p = geo.attributes.position, uv = geo.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) + p.getZ(i)) * 5, p.getY(i) * 5); g.add(new THREE.Mesh(geo, std({ color, map: stoneMap, roughness: .85, side: THREE.DoubleSide }))); }
     g.children.forEach(m => { m.castShadow = z > -20; }); g.position.set(best.x, GROUND, z); g.scale.setScalar(best.h); g.rotation.y = name === 'gate' ? -.22 : name === 'tomb' ? .16 : 0; root.add(g);
   };
-  if (dusk) { place('qutub', 4, .4, -16, 17); place('gate', 4, .17, -26, 15); place('tomb', 4, -.27, -30, 14); }
+  if (dusk) { place('qutub', 5, .4, -16, 17); place('gate', 5, .17, -26, 15); place('tomb', 5, -.27, -30, 14); place('lotus', 4, .3, -30, 12); }
   else { place('qutub', 0, .42, -16.5, 19); place('gate', 0, .12, -27, 14); place('tomb', 1, .3, -30, 14); place('lotus', 1, -.05, -40, 13); }
 
   // Trees that move in the wind

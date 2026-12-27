@@ -92,7 +92,7 @@
     scroller.style.scrollSnapType = 'none';
     const flung = how === 'fling' && v * (to - from) > 0 && Math.abs(v) > .25;
     ride = flung ? { from, to, v: 0, ease: glide, ms: Math.max(380, Math.min(950, 3 * Math.abs(to - from) / Math.abs(v))) }
-      : { from, to, v, ease: cruise, ms: how === 'fling' ? 450 + 650 * far : Math.min(3300, 1150 + 550 * far) };
+      : { from, to, v, ease: cruise, ms: how === 'fling' ? 450 + 650 * far : Math.min(3850, 1150 + 550 * far) };
     ride.at = 0; ride.last = v ? lastT : performance.now();          // already rolling: carry on from the last frame, without a pause
     run();
   }

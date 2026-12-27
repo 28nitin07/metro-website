@@ -1,4 +1,4 @@
-/* Metro line site. Morning at Home, underground for Work and Journey, dusk at Contact. */
+/* Metro line site. Morning at Home, underground for Work and Journey, dusk at Blog and Contact. */
 :root{
   --ink:#12202b; --yellow:#ffc70a; --white:#fff; --steel:#dde3e6;
   --blue:#4fa8f0; --pink:#ff8fb8; --leaf:#7ed067;      /* project lines */
@@ -28,24 +28,24 @@ ul,ol{list-style:none;padding:0}
 /* Route strip */
 .strip{position:fixed;inset:0 0 auto;height:var(--head);background:var(--white);z-index:10;border-bottom:3px solid var(--ink)}
 .strip nav{position:relative;height:100%;max-width:1200px;margin:auto}
-.strip ol{display:grid;grid-template-columns:repeat(5,1fr);height:100%;position:relative}
+.strip ol{display:grid;grid-template-columns:repeat(6,1fr);height:100%;position:relative}
 .strip a{display:grid;grid-template-rows:38px auto auto;justify-items:center;height:100%;text-decoration:none;line-height:1.15;font-size:17px}
 .strip a>b{align-self:center;width:20px;height:20px;border-radius:50%;background:var(--white);border:4px solid var(--ink)}
 .strip a.passed>b{background:var(--ink)}
 .strip a [lang=hi]{font-size:14px}
 .strip a[aria-current]{font-weight:800}
 .strip a:focus-visible{outline-offset:-4px}
-.line{position:absolute;left:10%;right:10%;top:14px;height:10px;background:var(--yellow)}
+.line{position:absolute;left:8.333%;right:8.333%;top:14px;height:10px;background:var(--yellow)}
 .marker{position:absolute;left:0;top:-7px;width:44px;height:24px;margin-left:-22px;border-radius:5px 12px 12px 5px;background:var(--ink);z-index:1;transform:translateX(var(--mx,0px))}
 .marker::after{content:"";position:absolute;inset:6px 11px 9px 6px;background:var(--yellow)}
 .strip .line{z-index:1;pointer-events:none}
 .strip .line{background:none}
-.strip nav::before{content:"";position:absolute;left:10%;right:10%;top:14px;height:10px;background:var(--yellow)}
+.strip nav::before{content:"";position:absolute;left:8.333%;right:8.333%;top:14px;height:10px;background:var(--yellow)}
 
 /* The world scrolls sideways; stations snap */
 .scroller{height:100svh;overflow-x:scroll;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:none}
 .scroller::-webkit-scrollbar{display:none}
-.world{display:grid;width:max-content;height:100%;grid-template:100% / 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw}
+.world{display:grid;width:max-content;height:100%;grid-template:100% / 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw}
 .world>*{grid-row:1;min-width:0}
 
 /* Sky: haze thickens toward the horizon */
@@ -157,12 +157,25 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 .gates a{display:flex;align-items:center;gap:16px;height:100%;min-height:clamp(96px,20svh,176px);background:linear-gradient(#22333f,#12202b 60%,#0c161e);box-shadow:inset 0 1px 0 rgb(255 255 255/.25),0 0 0 2px #5d686e,0 14px 22px rgb(60 24 8/.36);color:var(--white);text-decoration:none;font-size:22px;font-weight:700;line-height:1.2}
 .gates b{flex:none;display:grid;place-items:center;align-self:stretch;width:clamp(56px,6.4vw,92px);background:linear-gradient(#ffdc55,#ffc70a 55%,#eaa900);color:var(--ink);font-size:clamp(44px,5vw,72px);font-weight:800;line-height:1;padding-top:4px}
 .gates small{display:block;width:fit-content;font-size:15px;font-weight:500;overflow-wrap:anywhere}
+/* Blog: posts printed as tickets, torn along the dashed line */
+.blog{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(12px,2.6svh,28px)}
+.posts{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;width:100%;padding:3px;--tear:50px}
+.posts li{filter:drop-shadow(3px 0 0 var(--ink)) drop-shadow(-3px 0 0 var(--ink)) drop-shadow(0 3px 0 var(--ink)) drop-shadow(0 -3px 0 var(--ink))}
+.ticket{display:block;height:100%;min-height:clamp(150px,21svh,230px);padding:0 22px 16px;background:var(--paper,#fff);text-decoration:none;
+  mask:radial-gradient(circle at 0 var(--tear),transparent 10px,#000 10.5px),radial-gradient(circle at 100% var(--tear),transparent 10px,#000 10.5px);mask-composite:intersect}
+.stub{display:flex;justify-content:space-between;align-items:center;gap:12px;height:var(--tear);margin:0 -22px;padding:4px 22px 0;background:var(--yellow);border-bottom:3px dashed var(--ink);font-size:16px;font-weight:700;white-space:nowrap}
+.posts li:nth-child(2) .stub{background:var(--teal,#127d84);color:var(--white)}
+.posts li:nth-child(3) .stub{background:var(--rose,#c23a62);color:var(--white)}
+.posts h3{padding:18px 0 8px;font-size:clamp(22px,2.1vw,30px);line-height:1.2;text-wrap:balance}
+.posts p{line-height:1.4;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.posts li:has(:focus-visible){outline:3px solid var(--ink);outline-offset:6px}
 .back{font-weight:700;padding:8px 0;text-underline-offset:4px;text-decoration-thickness:2px}
 
 @media (hover:hover) and (pointer:fine){
   .board:hover svg{transform:translateX(5px)}
   .strip a:hover>b{background:var(--yellow)}
   .gates a[href]:hover{background:#2c4557}
+  .ticket[href]:hover h3{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:5px}
 }
 
 /* Train: stays with you while the world passes */
@@ -223,6 +236,11 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
   .gates{grid-template-columns:1fr 1fr;gap:10px}
   .gates a{min-height:84px;gap:10px;font-size:18px}
   .gates b{width:44px;font-size:32px}
+  .posts{grid-template-columns:1fr;gap:14px;--tear:32px}
+  .ticket{min-height:0;padding:0 14px 8px}
+  .stub{margin:0 -14px;padding-inline:14px;font-size:15px}
+  .posts h3{padding:10px 0 4px;font-size:20px}
+  .posts p{display:none}      /* the All posts page has the summaries */
 }
 @media (prefers-reduced-motion:reduce){
   .leaf,.board,.board svg,.coaches,.tint,.glints,.beam{transition:none}
@@ -271,7 +289,7 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 .is-3d .bio{background:var(--paper);border:3px solid var(--ink);padding:clamp(10px,2svh,30px) clamp(18px,2.4vw,36px) clamp(6px,1.2svh,20px)}
 .is-3d dl{margin-top:clamp(8px,1.8svh,26px)}
 .is-3d .home{padding-bottom:clamp(8px,6svh,60px)}
-.is-3d .contact{gap:clamp(10px,2svh,26px)}
+.is-3d :is(.contact,.blog){gap:clamp(10px,2svh,26px)}
 .is-3d .gates a{min-height:clamp(84px,15svh,176px)}
 .is-3d .contact .lead{background:var(--paper);border:3px solid var(--ink);padding:8px 18px 5px}
 .is-3d .map{padding-block:10px 6px;background:var(--ink);border-radius:0;box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 6px var(--yellow)}
@@ -301,7 +319,10 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
   .is-3d .bio{padding:6px 18px 2px}
   .is-3d dl{margin-top:6px}
   .is-3d dl div{padding:5px 0}
-  .is-3d .contact{gap:9px}
+  .is-3d .contact,.is-3d .blog{gap:9px}
+  .posts{--tear:38px}
+  .ticket{min-height:130px;padding-bottom:8px}
+  .posts h3{font-size:21px;padding:10px 0 4px}
   .is-3d .contact .lead{padding:4px 14px 2px}
   .is-3d .gates a{min-height:84px}
   .is-3d .map{min-height:234px}
