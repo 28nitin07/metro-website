@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import * as T from './textures.js';
 import { merge } from './merge.js';
 import { Train } from './train.js';
+import { buildPainter, treat } from './paint.js';
 import { buildCity } from './city.js';
 import { buildStations, FLOOR } from './stations.js';
 import { buildCrowd, buildTraffic, buildBirds, buildKites, buildSteam, buildExpress } from './life.js';
@@ -13,9 +14,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), D = 26, EYE = 3, { 
 const small = matchMedia('(max-width:760px), (pointer:coarse)').matches;
 
 const canvas = document.createElement('canvas'); canvas.className = 'live'; canvas.setAttribute('aria-hidden', 'true');
-const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-gl.toneMapping = THREE.NeutralToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
-let dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.75);
+const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
+let dpr = Math.min(devicePixelRatio || 1, 1.5), painter = buildPainter(gl, small);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(1); camera.layers.enable(1);
 scene.fog = new THREE.Fog('#dfe6e2', 40, 420);
 
@@ -29,12 +30,14 @@ const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMateri
     float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<${small ? 4 : 6};i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
     vec3 L(vec3 c){return pow(c,vec3(2.2));}
     void main(){ float y=clamp((u.y-hz)/(1.-hz),0.,1.);
-      vec3 day=mix(L(vec3(.93,.93,.88)),L(vec3(.62,.80,.91)),smoothstep(0.,.75,y)); day=mix(day,L(vec3(.44,.68,.86)),smoothstep(.5,1.2,y));
-      vec3 eve=mix(L(vec3(1.,.87,.62)),L(vec3(.98,.70,.46)),smoothstep(0.,.45,y)); eve=mix(eve,L(vec3(.80,.55,.50)),smoothstep(.45,1.1,y));
-      vec3 c=mix(day,eve,dusk); float persp=1./(y*1.5+.32); vec2 q=vec2((u.x-.5)*asp*persp+x,persp*1.9);
+      vec2 wv=vec2((u.x-.5)*asp+x*.5,y); float warp=fbm(wv*2.2+t*.006); vec2 fl=vec2(cos((warp-.5)*3.4),sin((warp-.5)*3.4)); float stroke=n(vec2(dot(wv,fl)*7.,dot(wv,vec2(-fl.y,fl.x))*62.))-.5; float yy=clamp(y+(warp-.5)*.16+stroke*.09,0.,1.2);
+      vec3 day=mix(L(vec3(1.,.85,.66)),L(vec3(.66,.86,.83)),smoothstep(0.,.42,yy)); day=mix(day,L(vec3(.31,.68,.76)),smoothstep(.38,1.05,yy));
+      vec3 eve=mix(L(vec3(1.,.83,.42)),L(vec3(1.,.60,.36)),smoothstep(0.,.42,yy)); eve=mix(eve,L(vec3(.93,.52,.46)),smoothstep(.38,1.05,yy));
+      vec3 c=mix(day,eve,dusk);
+      vec2 so=(u-sun)*vec2(asp,1.); float sr=length(so)+stroke*.012, disc=mix(.27,.30,dusk);
+      c=mix(c,mix(L(vec3(1.,.90,.68)),L(vec3(1.,.72,.34)),dusk),(smoothstep(disc*1.62,disc*1.60,sr)*.22+smoothstep(disc*1.32,disc*1.30,sr)*.30)); c=mix(c,mix(L(vec3(1.,.83,.42)),L(vec3(.98,.47,.27)),dusk),smoothstep(disc,disc-.008,sr)*.88); float persp=1./(y*1.5+.32); vec2 q=vec2((u.x-.5)*asp*persp+x,persp*1.9);
       float d=fbm(q*2.1+vec2(t*.03,t*.006)); float e=fbm(q*2.1+vec2(t*.03+.1,t*.006+.12)); float k=smoothstep(.43,.68,d)*smoothstep(.02,.3,y);
-      vec3 cl=mix(mix(L(vec3(.99,.985,.96)),L(vec3(.80,.86,.89)),smoothstep(-.06,.12,e-d+.03)),mix(L(vec3(1.,.90,.70)),L(vec3(.90,.60,.52)),smoothstep(-.05,.1,e-d+.02)),dusk); c=mix(c,cl,k*mix(.72,.6,dusk));
-      vec2 s=(u-sun)*vec2(asp,1.); float r=length(s); c+=dusk*(L(vec3(1.,.86,.55))*smoothstep(.062,.056,r)*1.1+L(vec3(1.,.72,.38))*.5*exp(-r*5.));
+      vec3 cl=mix(mix(L(vec3(1.,.97,.89)),L(vec3(.95,.77,.69)),smoothstep(-.02,.03,e-d+.02+stroke*.05)),mix(L(vec3(1.,.86,.62)),L(vec3(.88,.45,.45)),smoothstep(-.02,.03,e-d+.02+stroke*.05)),dusk); c=mix(c,cl,smoothstep(.36,.50,k+stroke*.2)*mix(.62,.42,dusk));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -95,12 +98,12 @@ function build() {
   const lanes = [[-19.2, 4.45, 8.5, 9, 1], [-22.2, 4.45, -10, 9, 1], [-26.5, -3, 6, 7], [-29, -3, -7, 8]];
   const cars = buildTraffic(lanes, d0 - 30, d1 + 20, false, small), carsE = buildTraffic(lanes, e0 - 30, e1 + 20, true, small);
   for (const [g, a, b, tone] of [[day.root, d0 - 40, d1 + 20, '#fbf6ea'], [dusk.root, e0 - 20, e1 + 40, '#d9c0ac']]) elevated(g, a, b, tone);
-  const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return buildBirds(c ? c[0] : gap, c ? c[1] - 1.1 : 17, -34, c || !v.tall ? n : 0); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 - 2), birdsE = flock(4, small ? 6 : 10, v.cam(4) + v.W * 3);
+  const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return c ? buildBirds(c[0], c[1] - 1.1, -34, n) : buildBirds(gap, 11.5, -9, v.tall ? 0 : n); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 + 1), birdsE = flock(4, small ? 6 : 10, v.cam(4) + v.W * 3);
   const spots = [clearing(0, -18, 1.1, 1), clearing(0, -30, 1.2, -1), clearing(1, -22, 1.1, 1)].filter(Boolean), cols = [['#e8412c', '#ffc70a'], ['#2f9a8f', '#f4efe2'], ['#f2b80c', '#c4286b'], ['#d8325c', '#f4efe2']];
   const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(4, -22, 1.1, 1), clearing(4, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
   const steam = buildSteam([[v.cam(0) + v.W * .62, -3, -15], [v.cam(1) - v.W * .7, -3, -17]]);
   const dayG = [day, cars, birds, kites, steam], duskG = [dusk, carsE, birdsE, kitesE], all = [st, crowd, ...dayG, ...duskG]; all.forEach(p => scene.add(p.root));
-  const bw = Math.min(4.6, v.W * .29), boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bw / 3, z = 4.6, f = D / (D - z), edge = v.top - v.head * v.k - .25; const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), new THREE.MeshBasicMaterial({ map: padT, toneMapped: false })); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = !words[i].some(w => w.x1 > v.W / 2 - v.pad - bw - .2 && w.y1 - .3 > edge - h - .4); scene.add(g); return g; });
+  const bw = Math.min(4.6, v.W * .29), boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bw / 3, z = 4.6, f = D / (D - z), edge = v.top - v.head * v.k - .25; const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = !words[i].some(w => w.x1 > v.W / 2 - v.pad - bw - .2 && w.y1 - .3 > edge - h - .4); scene.add(g); return g; });
   set = { st, crowd, dayG, duskG, all, boards, seen: new Set() }; size();
 }
 // Flyover and elevated railway in the middle distance
@@ -114,14 +117,17 @@ function joinInto(l, m, g) { const k = new THREE.Mesh(merge(l), m); k.receiveSha
 
 function size() {
   gl.setPixelRatio(dpr); gl.setSize(innerWidth, view.vh, false); const w = Math.round(innerWidth * dpr), h = Math.round(view.vh * dpr), f = D / (D - 4.85);
-  const band = clamp((EYE + (FLOOR - EYE) * f - view.yb) / view.H + .012, .04, .3); view.band = band; mirrorT.setSize(Math.max(8, w >> 1), Math.max(8, Math.round(h * band) >> 1)); set.st.mirror.image.value = mirrorT.texture; set.st.mirror.size.value.set(w, h); set.st.mirror.band.value = band; sky.material.uniforms.asp.value = w / h;
+  const band = clamp((EYE + (FLOOR - EYE) * f - view.yb) / view.H + .012, .04, .3); view.band = band; mirrorT.setSize(Math.max(8, w >> 1), Math.max(8, Math.round(h * band) >> 1)); painter.size(w, h); set.st.mirror.image.value = mirrorT.texture; set.st.mirror.size.value.set(w, h); set.st.mirror.band.value = band; sky.material.uniforms.asp.value = w / h;
 }
 // Window onto the world: the plane of the page never moves, only the eye behind it
 function aim(cam, x, ex, ey) {
-  const n = .5, far = 700, s = n / D, l = (-view.W / 2 - ex) * s, r = (view.W / 2 - ex) * s, t = (view.top - EYE - ey) * s, b = (view.yb - EYE - ey) * s;
+  const n = 6, far = 700, s = n / D, l = (-view.W / 2 - ex) * s, r = (view.W / 2 - ex) * s, t = (view.top - EYE - ey) * s, b = (view.yb - EYE - ey) * s;
   cam.position.set(x + ex, EYE + ey, D); cam.updateMatrixWorld(); cam.projectionMatrix.makePerspective(l, r, t, b, n, far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   mirrorCam.position.set(x + ex, 2 * FLOOR - EYE - ey, D); mirrorCam.updateMatrixWorld(); mirrorCam.projectionMatrix.makePerspective(l, r, -b, -(b + (t - b) * view.band), n, far); mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert();
 }
+
+// Shadow pigment and highlight wash for each part of the line (plain display values, not light)
+const rgb = (...c) => new THREE.Color().fromArray(c), ink1 = new THREE.Color(), ink2 = new THREE.Color(), PIGMENT = { day: [rgb(.10, .27, .42), rgb(1.04, 1, .92)], under: [rgb(.07, .25, .33), rgb(1.08, .99, .82)], dusk: [rgb(.33, .10, .34), rgb(1.07, .98, .86)] };
 
 // ---- Run ----
 const eye = { x: 0, y: 0, tx: 0, ty: 0 }; let t = 40, last = 0, prevX = null, speed = 0, lead = 0, rolled = 0, slow = 0, count = 0, dirty = true, paused = calm.matches, env = '';
@@ -131,6 +137,7 @@ function step(dt) {
   const v = clamp((x - prevX) / Math.max(dt, .004), -70, 70); rolled += x - prevX; prevX = x; speed += (v - speed) * Math.min(1, dt * 9); lead += (clamp(speed * .055, -2.2, 2.2) - lead) * Math.min(1, dt * 4);
   if (!paused) { t += dt; eye.x += (eye.tx + Math.sin(t * .21) * .22 - eye.x) * Math.min(1, dt * 2.5); eye.y += (eye.ty + Math.sin(t * .17) * .05 - eye.y) * Math.min(1, dt * 2.5); }
   const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, 4);
+  painter.mood(ink1.lerpColors(night ? PIGMENT.dusk[0] : PIGMENT.day[0], PIGMENT.under[0], under), ink2.lerpColors(night ? PIGMENT.dusk[1] : PIGMENT.day[1], PIGMENT.under[1], under));
   mixMood(night ? MOODS.dusk : MOODS.day, MOODS.under, under);
   const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envs[want]; } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
   key.target.position.set(cam, 1, 2); key.position.set(cam + key.userData.dir[0] * 2, 1 + key.userData.dir[1] * 2, 2 + key.userData.dir[2] * 2); front.position.set(cam - 8, 19, 30); front.target.position.set(cam, 3, 0);
@@ -139,7 +146,7 @@ function step(dt) {
 
   const nose = cam + view.W * .5 / (D / (D - 4.5)) * (view.W < 12 ? .84 : .8) + lead; train.position.set(nose, 0, 3); train.say(stopped ? 'Now at' : 'Next', stopped ? names[here] : body.dataset.next || names[here]);
   train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || p < 1.7 || p > 3.3;
-  const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(.5 + (view.sunX ?? .3), u.hz.value + .16);
+  const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4 - p) * .3 : .60 - p * .22, night ? .47 : .60);
   const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
   set.st.under.visible = p > .9 && p < 4.1; set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
   set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });
@@ -151,7 +158,7 @@ function step(dt) {
 }
 function draw() {
   gl.info.reset(); const sh = gl.shadowMap.autoUpdate; sky.visible && (sky.material.visible = true);
-  gl.setRenderTarget(mirrorT); gl.toneMapping = THREE.NoToneMapping; gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; gl.setRenderTarget(null); gl.toneMapping = THREE.NeutralToneMapping; gl.render(scene, camera); gl.shadowMap.autoUpdate = sh;
+  gl.setRenderTarget(mirrorT); gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; painter.draw(scene, camera, scroller.scrollLeft / view.vh, t); gl.shadowMap.autoUpdate = sh;
 }
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;

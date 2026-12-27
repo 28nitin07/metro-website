@@ -1,5 +1,6 @@
 // Delhi and New York sharing one skyline: brick blocks with fire escapes beside monuments, tanks and trees.
 import * as THREE from 'three';
+import { treat } from './paint.js';
 import { merge } from './merge.js';
 import * as T from './textures.js';
 import { loft } from './people.js';
@@ -89,11 +90,11 @@ export function buildCity(view, dusk, stops, roofFor, small) {
 
   // Trees that move in the wind
   const wind = { value: 0 }, quads = [], trunks = [];
-  for (const z of [-8.5, -10.5, -22]) { let [x, end] = span(z); for (x += r() * 6; x < end; x += (small ? 6 : 4) + r() * 9) { const limit = roofFor(x - 1.8, x + 1.8, z), h = Math.min(6.6 + r() * 3.4, limit - GROUND - .4); if (h < 5.4) continue; trunks.push(at(loft([[0, .2, .2], [h * .4, .14, .14, .1], [h * .74, .07, .07, .2]], 8), x, GROUND, z)); for (let i = 0; i < 15; i++) quads.push([x + .1 + (r() - .5) * 2.7, GROUND + h * (.62 + r() * .27), z + (r() - .5) * 2.2, .85 + r() * .85, r() * 6.28, (r() - .5) * .9]); } }
+  for (const z of [-8.5, -10.5, -22]) { let [x, end] = span(z); for (x += r() * 6; x < end; x += (small ? 6 : 4) + r() * 9) { const limit = roofFor(x - 1.8, x + 1.8, z), h = Math.min(6.6 + r() * 3.4, limit - GROUND - .4); if (h < 5.4) continue; const pick = r(), kind = pick < .3 ? '#ff5a26' : pick < .46 ? '#ffc62e' : pick < .6 ? '#a583e8' : pick < .8 ? '#3f9a62' : '#1f8078'; trunks.push(at(loft([[0, .2, .2], [h * .4, .14, .14, .1], [h * .74, .07, .07, .2]], 8), x, GROUND, z)); for (let i = 0; i < 15; i++) quads.push([kind, x + .1 + (r() - .5) * 2.7, GROUND + h * (.62 + r() * .27), z + (r() - .5) * 2.2, .85 + r() * .85, r() * 6.28, (r() - .5) * .9]); } }
   if (trunks.length) root.add(new THREE.Mesh(merge(trunks), std({ color: '#4a3a2c', roughness: 1 })));
-  const leaf = std({ map: T.leaves(), alphaTest: .42, side: THREE.DoubleSide, roughness: .9, color: dusk ? '#c9a27c' : '#ffffff' });
-  leaf.onBeforeCompile = s => { s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 wp=instanceMatrix*vec4(0.,0.,0.,1.); transformed.x+=sin(wind*1.6+wp.x*.7+wp.y)*.07*(position.y+.6); transformed.y+=sin(wind*2.3+wp.x*1.3)*.03;'); };
-  const grove = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), leaf, Math.max(1, quads.length)), o = new THREE.Object3D(); quads.forEach(([x, y, z, s, a, b], i) => { o.position.set(x, y, z); o.rotation.set(b, b * .7, a); o.scale.setScalar(s); o.updateMatrix(); grove.setMatrixAt(i, o.matrix); }); grove.count = quads.length; grove.frustumCulled = false; root.add(grove);
+  const leaf = std({ map: T.leaves(), alphaTest: .36, side: THREE.DoubleSide, roughness: .9, color: dusk ? '#ffd2b0' : '#ffffff' });
+  treat(leaf, .85); leaf.onBeforeCompile = s => { s.uniforms.wind = wind; s.vertexShader = 'uniform float wind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 wp=instanceMatrix*vec4(0.,0.,0.,1.); transformed.x+=sin(wind*1.6+wp.x*.7+wp.y)*.07*(position.y+.6); transformed.y+=sin(wind*2.3+wp.x*1.3)*.03;'); };
+  const grove = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), leaf, Math.max(1, quads.length)), o = new THREE.Object3D(); quads.forEach(([kind, x, y, z, s, a, b], i) => { grove.setColorAt(i, new THREE.Color(kind).offsetHSL((r() - .5) * .03, 0, (r() - .5) * .09)); o.position.set(x, y, z); o.rotation.set(b, b * .7, a); o.scale.setScalar(s); o.updateMatrix(); grove.setMatrixAt(i, o.matrix); }); grove.count = quads.length; grove.frustumCulled = false; root.add(grove);
 
   // Street
   const road = new THREE.Mesh(new THREE.PlaneGeometry(1400, 600).rotateX(-Math.PI / 2), std({ color: dusk ? '#6a5a4c' : '#787a74', roughness: 1 })); road.position.set((lo + hi) / 2, GROUND, -304); road.receiveShadow = true; root.add(road);

@@ -1,5 +1,6 @@
 // Every surface is painted here in code, so the site ships no image files.
 import * as THREE from 'three';
+import { truckArt, RED, GOLD, CREAM, TEAL, INK } from './art.js';
 
 export const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const cache = new Map();
@@ -76,42 +77,43 @@ export const tactile = () => paint('tactile', 256, 256, (g, w, h, r) => {
 const SX = 128, SY = 256;
 const skin = (key, data, draw) => paint(key, 2048, 614, (g, w, h, r) => { g.save(); g.scale(SX, -SY); g.translate(0, -2.4); draw(g, r); g.restore(); }, { data });
 export const steel = () => skin('steel', false, (g, r) => {
-  box(g, '#c3c9cb', 0, 0, 16, 2.4);
+  box(g, '#f4e0b6', 0, 0, 16, 2.4);
   for (let i = 0; i < 900; i++) { g.fillStyle = r() < .5 ? 'rgba(255,255,255,.07)' : 'rgba(40,52,58,.06)'; g.fillRect(r() * 16, r() * 2.4, .5 + r() * 2, .003 + r() * .006); }
   box(g, '#14181a', .2, 1.14, 15.6, 1.08);                              // window band
   box(g, '#f3b400', 0, .93, 16, .13); box(g, '#ffd75a', 0, 1.03, 16, .018); box(g, '#b98200', 0, .93, 16, .016);
-  for (let y = .16; y < .82; y += .055) { box(g, 'rgba(255,255,255,.5)', 0, y + .03, 16, .012); box(g, 'rgba(50,62,68,.42)', 0, y, 16, .018); }
+  truckArt(g, 0, 16, .08, .91);
   for (const x of [2.05, 3.75, 7.15, 8.85, 12.25, 13.95]) { box(g, 'rgba(40,50,56,.5)', x, 0, .014, 2.4); box(g, 'rgba(255,255,255,.5)', x + .014, 0, .012, 2.4); }
   for (let x = .1; x < 16; x += .16) box(g, 'rgba(40,50,56,.35)', x, 2.3, .022, .022);
-  const q = g.createLinearGradient(0, 0, 0, .5); q.addColorStop(0, 'rgba(46,36,24,.42)'); q.addColorStop(1, 'rgba(46,36,24,0)'); g.fillStyle = q; g.fillRect(0, 0, 16, .5);
+  const q = g.createLinearGradient(0, 0, 0, .5); q.addColorStop(0, 'rgba(46,20,40,.25)'); q.addColorStop(1, 'rgba(46,20,40,0)'); g.fillStyle = q; g.fillRect(0, 0, 16, .5);
 });
 export const steelRough = () => skin('steelRough', true, (g, r) => {    // green = roughness, blue = metalness
-  box(g, 'rgb(0,92,235)', 0, 0, 16, 2.4);
-  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(0,${70 + r() * 70 | 0},235,.3)`; g.fillRect(r() * 16, r() * 2.4, .4 + r() * 2, .004 + r() * .01); }
-  box(g, 'rgb(0,40,30)', .2, 1.14, 15.6, 1.08); box(g, 'rgb(0,96,20)', 0, .93, 16, .13);
+  box(g, 'rgb(0,96,20)', 0, 0, 16, 2.4);
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(0,${80 + r() * 50 | 0},20,.3)`; g.fillRect(r() * 16, r() * 2.4, .4 + r() * 2, .004 + r() * .01); }
+  box(g, 'rgb(0,40,30)', .2, 1.14, 15.6, 1.08); box(g, 'rgb(0,96,20)', 0, 0, 16, 1.06);
 });
 export const steelBump = () => skin('steelBump', true, g => {
   box(g, '#808080', 0, 0, 16, 2.4);
-  for (let y = .16; y < .82; y += .055) { box(g, '#fff', 0, y + .016, 16, .022); box(g, '#1a1a1a', 0, y, 16, .013); }
   for (const x of [2.05, 3.75, 7.15, 8.85, 12.25, 13.95]) box(g, '#000', x, 0, .02, 2.4);
 });
 export const nose = () => paint('nose', 1024, 1024, (g, w, h) => {      // side view of the cab, 2.9 m × 3.2 m
   g.save(); g.scale(w / 2.9, -h / 3.2); g.translate(0, -3.2);
-  box(g, '#c3c9cb', 0, 0, 2.9, 3.2); box(g, '#f3b400', 0, 1.05, 2.9, .13); box(g, '#ffd75a', 0, 1.15, 2.9, .018);
+  box(g, '#f4e0b6', 0, 0, 2.9, 3.2); box(g, RED, 0, 0, 2.9, 1.05);
+  for (let i = 0; i < 3; i++) { g.fillStyle = [GOLD, CREAM, TEAL][i]; g.beginPath(); g.moveTo(0, .92 - i * .13); g.quadraticCurveTo(1.6, .95 - i * .13, 2.9, .3 - i * .05); g.lineTo(2.9, .2 - i * .05); g.quadraticCurveTo(1.5, .8 - i * .13, 0, .82 - i * .13); g.fill(); }
+  box(g, '#f3b400', 0, 1.05, 2.9, .13); box(g, '#ffd75a', 0, 1.15, 2.9, .018);
   g.fillStyle = '#080b0d'; g.beginPath(); g.moveTo(.86, 1.3); g.lineTo(.72, 2.4); g.quadraticCurveTo(.75, 3.2, 1.3, 3.2); g.lineTo(2.9, 3.2); g.lineTo(2.9, 1.18); g.lineTo(1.2, 1.18); g.closePath(); g.fill();
   box(g, '#0a0e10', .16, 1.36, .42, .9); box(g, 'rgba(40,50,56,.6)', .06, .2, .014, 2.5); box(g, 'rgba(40,50,56,.6)', .66, .2, .014, 2.5);
   box(g, '#2a3034', 0, 0, 2.9, .22); box(g, '#0b0e10', 2.05, .62, .85, .3);
   g.restore();
 }, { repeat: false });
 export const noseRough = () => paint('noseRough', 512, 512, (g, w, h) => {
-  g.save(); g.scale(w / 2.9, -h / 3.2); g.translate(0, -3.2); box(g, 'rgb(0,84,235)', 0, 0, 2.9, 3.2); box(g, 'rgb(0,96,20)', 0, 1.05, 2.9, .13);
+  g.save(); g.scale(w / 2.9, -h / 3.2); g.translate(0, -3.2); box(g, 'rgb(0,90,20)', 0, 0, 2.9, 3.2); box(g, 'rgb(0,96,20)', 0, 0, 2.9, 1.18);
   g.fillStyle = 'rgb(0,18,60)'; g.beginPath(); g.moveTo(.86, 1.3); g.lineTo(.72, 2.4); g.quadraticCurveTo(.75, 3.2, 1.3, 3.2); g.lineTo(2.9, 3.2); g.lineTo(2.9, 1.18); g.lineTo(1.2, 1.18); g.closePath(); g.fill(); g.restore();
 }, { data: true, repeat: false });
 
 // ---- City walls. Each repeat is 4 bays × 4 floors. A matching map says which windows are lit. ----
 const FACADES = [
-  { wall: '#8a4a36', brick: 1, trim: '#cdbb9b' }, { wall: '#a8684a', brick: 1, trim: '#e0d2b4' }, { wall: '#6f3d30', brick: 1, trim: '#b9a585' },
-  { wall: '#d4bd95', trim: '#efe4cb' }, { wall: '#c79a7a', trim: '#ead9c0' }, { wall: '#a9b0ac', trim: '#dcdfda' },
+  { wall: '#b5452f', brick: 1, trim: '#f3dcae' }, { wall: '#d9813c', brick: 1, trim: '#fbe9c4' }, { wall: '#8c3148', brick: 1, trim: '#f0c9a0' },
+  { wall: '#f0c56b', trim: '#fff2d0' }, { wall: '#ea9384', trim: '#fff0dc' }, { wall: '#58a8a2', trim: '#f3ead0' },
 ];
 export const facadeCount = FACADES.length;
 export const facade = i => paint('facade' + i, 512, 512, (g, w, h, r) => {
@@ -139,7 +141,7 @@ export const lit = i => paint('lit' + i, 512, 512, (g, w, h) => {
 export const leaves = () => paint('leaves', 512, 512, (g, w, h, r) => {
   for (let i = 0; i < 620; i++) {
     const a = r() * 6.283, d = Math.sqrt(r()) * 225, x = 256 + Math.cos(a) * d, y = 256 + Math.sin(a) * d, s = 9 + r() * 12;
-    g.save(); g.translate(x, y); g.rotate(r() * 6.283); g.fillStyle = `hsl(${78 + r() * 34},${28 + r() * 22}%,${20 + (1 - y / h) * 20 + r() * 12}%)`;
+    g.save(); g.translate(x, y); g.rotate(r() * 6.283); g.fillStyle = `hsl(48,14%,${38 + (1 - y / h) * 34 + r() * 26}%)`;
     g.beginPath(); g.moveTo(-s, 0); g.quadraticCurveTo(0, -s * .62, s, 0); g.quadraticCurveTo(0, s * .62, -s, 0); g.fill(); g.restore();
   }
 }, { repeat: false });

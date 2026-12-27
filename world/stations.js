@@ -1,5 +1,7 @@
 // Track, platforms and tunnels. Distances are metres; x runs along the line, z toward the viewer.
 import * as THREE from 'three';
+import { treat } from './paint.js';
+import { mural, muralShape, RED, GOLD, CREAM } from './art.js';
 import { merge } from './merge.js';
 import * as T from './textures.js';
 
@@ -41,7 +43,7 @@ export function buildStations(view, names, small) {
     tube: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 3.2, 2.8) }), warm: new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.7) }),
     green: std({ color: '#24503f', metalness: .25, roughness: .5 }), black: std({ color: '#141617', roughness: .4, metalness: .2 }), brick: std({ map: T.facade(0), color: '#b8a294', roughness: 1 }),
   };
-  M.lampOut = new THREE.MeshBasicMaterial({ color: '#fff3d6' });
+  M.scallopA = std({ color: RED, roughness: .6 }); M.scallopB = std({ color: CREAM, roughness: .6 }); M.scallopC = std({ color: GOLD, roughness: .6 }); M.lampOut = new THREE.MeshBasicMaterial({ color: '#fff3d6' });
 
   // ---- Track, the whole length ----
   for (const [a, b, bed, g] of [[START, P1, M.bed, out], [P1, P2, M.bedIn, under], [P2, END, M.bed, out]]) {
@@ -80,7 +82,7 @@ export function buildStations(view, names, small) {
       for (let x = i * S; x < i * S + W + .1; x += W / Math.max(2, Math.round(W / 4.2))) put(steel, cube(.24, .42, 14, x, CEIL - .1, 7));
     } else {
       put(M.green, cube(len + 1, .32, .12, mid, 10.62 + up, EDGE + .1), out); put(M.wood, cube(len + 1, .06, 9, mid, 10.72 + up, EDGE + 4.6), out); put(M.green, cube(len + 1, .05, .26, mid, 10.8 + up, EDGE + .1), out);
-      for (let x = x0 - .4; x < x1 + .4; x += .34) put(M.green, at(new THREE.CylinderGeometry(.13, .13, .05, 12).rotateX(Math.PI / 2), x, 10.44 + up, EDGE + .1), out);
+      for (let x = x0 - .4, q = 0; x < x1 + .4; x += .34, q++) put([M.scallopA, M.scallopB, M.scallopC, M.scallopB][q % 4], at(new THREE.CylinderGeometry(.13, .13, .05, 12).rotateX(Math.PI / 2), x, 10.44 + up, EDGE + .1), out);
       const n = Math.max(2, Math.round(W / 6)); for (let q = 0; q < n; q++) { const x = i * S + W * (q + .5) / n; put(M.black, cube(.03, .42, .03, x, 10.3 + up, EDGE + .5), out); put(M.green, at(new THREE.ConeGeometry(.26, .16, 20, 1, true), x, 10.08 + up, EDGE + .5), out); put(M.warm, at(new THREE.SphereGeometry(.085, 12, 8), x, 10 + up, EDGE + .5), out); glows.push([x, 9.98 + up, EDGE + .5, 1.5, '#ffd68a', .5, 1]); }
       for (const s of [-1, 1]) for (const d of [-1, 1]) put(M.green, at(new THREE.BoxGeometry(1.5, .1, .1).rotateZ(d * .8), cam + s * half + d * .5, 10.1 + up, zc), out);
     }
@@ -90,10 +92,12 @@ export function buildStations(view, names, small) {
   const concreteLit = (x, y) => { const u = ((x % 3.6) + 3.6) % 3.6 - 1.8, d = Math.hypot(u, (y - 6.4) * .8), k = .1 + 1.15 * Math.exp(-d * d * .34); return [k * 1.2, k * .92, k * .58]; };
   for (const [a, b, open] of [[P1, 2 * S, 0], [2 * S + W, 3 * S, 1], [3 * S + W, P2, 0]]) {
     const z = open ? -11 : WALL; put(M.dark, sheet(open ? a - 14 : a, open ? b + 14 : b, -.7, CEIL + 4, z, [5, 5], concreteLit));
-    for (const [y, r, m] of [[8.6, .16, M.pipe], [8.1, .09, M.pipe], [5.2, .05, M.cable], [5.04, .05, M.cable], [4.88, .05, M.cable]]) put(m, at(new THREE.CylinderGeometry(r, r, b - a + (open ? 28 : 0), 8).rotateZ(Math.PI / 2), (a + b) / 2, y, z + .25));
-    for (let x = Math.ceil((a - (open ? 12 : 0)) / 3.6) * 3.6; x < b + (open ? 12 : 0); x += 3.6) { put(M.warm, cube(.5, .1, .12, x + 1.8, 6.4, z + .3)); if (!open) lamps.push([x + 1.8, 6.4, .8]); glows.push([x + 1.8, 6.4, z + .4, 2.6, '#ffb75e', .7, 0]); }
+    const wide = Math.min(b - a - .9, (CEIL - 4.6) * muralShape), art = !open && wide > 2.4;
+    if (art) { const g = new THREE.PlaneGeometry(wide, wide / muralShape), hue = treat(new THREE.MeshBasicMaterial({ map: mural(a < 3 * S ? 'peacock' : 'sunrise') }), .5); const m = new THREE.Mesh(g, hue); m.position.set((a + b) / 2 + (a < 3 * S ? .2 : -.2), CEIL - .35 - wide / muralShape / 2, .06); m.layers.enable(1); under.add(m); }
+    for (const [y, r, m] of art ? [] : [[8.6, .16, M.pipe], [8.1, .09, M.pipe], [5.2, .05, M.cable], [5.04, .05, M.cable], [4.88, .05, M.cable]]) put(m, at(new THREE.CylinderGeometry(r, r, b - a + (open ? 28 : 0), 8).rotateZ(Math.PI / 2), (a + b) / 2, y, z + .25));
+    for (let x = Math.ceil((a - (open ? 12 : 0)) / 3.6) * 3.6; x < b + (open ? 12 : 0); x += 3.6) { if (!art) put(M.warm, cube(.5, .1, .12, x + 1.8, 6.4, z + .3)); if (!open && !art) lamps.push([x + 1.8, 6.4, .8]); if (!art) glows.push([x + 1.8, 6.4, z + .4, 2.6, '#ffb75e', .7, 0]); }
     const steel = M.columns ||= std({ color: '#3a4a44', metalness: .3, roughness: .6 });
-    for (let x = a + 1.2; x < b - .6; x += 2.9) { put(steel, beam(x, .75, -.3, CEIL)); if (open) for (const q of [-3.2, -7.4]) put(steel, beam(x + .4, q, -.3, CEIL)); }
+    for (let x = a + 1.2; x < b - .6 && !art; x += 2.9) { put(steel, beam(x, .75, -.3, CEIL)); if (open) for (const q of [-3.2, -7.4]) put(steel, beam(x + .4, q, -.3, CEIL)); }
     for (let x = a + gap * .2; x < b - .6; x += 4.6) put(steel, beam(x, 5.7, -.4, CEIL, 1.1));
     if (open) { put(M.bedIn, slab(b - a + 28, .4, 12, (a + b) / 2, -.5, -5.4)); for (const c of [-1.4, -5.4]) for (const s of [-.75, .75]) put(M.rail, cube(b - a + 28, .1, .075, (a + b) / 2, -.05, c + s), out); }
   }
@@ -106,7 +110,7 @@ export function buildStations(view, names, small) {
 
   // ---- Station plates on the columns ----
   const plate = i => T.paint('plate' + names[i], 512, 192, (g, w, h) => { g.fillStyle = '#0c0d0e'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(0, 14, w, 6); g.font = '700 96px "Anek Latin",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(names[i], w / 2, h / 2 + 22, w - 40); }, { repeat: false });
-  for (const [x, y, z, i] of signs) { const m = new THREE.Mesh(new THREE.BoxGeometry(small ? .62 : .95, small ? .24 : .36, .03), [M.black, M.black, M.black, M.black, std({ map: plate(i), roughness: .3 }), M.black]); m.position.set(x, y, z); m.layers.enable(1); (i === 2 || i === 3 ? under : out).add(m); }
+  for (const [x, y, z, i] of signs) { const m = new THREE.Mesh(new THREE.BoxGeometry(small ? .62 : .95, small ? .24 : .36, .03), [M.black, M.black, M.black, M.black, treat(new THREE.MeshBasicMaterial({ map: plate(i) }), .5), M.black]); m.position.set(x, y, z); m.layers.enable(1); (i === 2 || i === 3 ? under : out).add(m); }
 
   // ---- Signals: green while the train runs, red while it waits ----
   const signals = [0, 1, 2, 3].map(i => {

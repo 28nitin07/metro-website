@@ -18,6 +18,8 @@ There is no build step.
 | `style.css` | Layout, materials and light |
 | `script.js` | Travel: keys, wheel, links and doors |
 | `world/main.js` | The live 3D backdrop: camera, light, sky, reflections, frame loop |
+| `world/paint.js` | Turns each 3D frame into an illustration: brushwork, ink lines, pigment |
+| `world/art.js` | Truck-art train panels and the two tunnel mosaics |
 | `world/train.js` | The train, its interior and doors |
 | `world/stations.js` | Track, platforms, tiled stations, tunnels, signals |
 | `world/city.js` | Buildings, Delhi landmarks, trees |
@@ -25,7 +27,7 @@ There is no build step.
 | `world/textures.js` | Every surface, painted in code (there are no image files) |
 | `train.js`, `scenery.js` | A drawn version, used when a browser cannot run the 3D one |
 
-The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The station look borrows from the New York subway: glazed tile, mosaic borders, riveted columns and black enamel signs.
+The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The station look borrows from the New York subway: glazed tile, mosaic borders, riveted columns and black enamel signs. The train is painted like an Indian lorry, and the trees are Delhi's gulmohar, amaltas and jacaranda.
 
 - Motion stops for visitors who ask their device for less of it, and anyone can use the pause button.
 - Buildings measure the page first and stay below its words, so longer text is safe.

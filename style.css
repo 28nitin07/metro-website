@@ -258,15 +258,50 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 .motion svg{width:20px;fill:none;stroke:currentColor;stroke-width:3.5}
 .motion .play{fill:currentColor;stroke:none;display:none}
 .motion[data-on=false] .play{display:block}.motion[data-on=false] .pause{display:none}
+/* Printed-poster finish: flat inks on warm paper */
+.is-3d{--ink:#17142a;--paper:#fff3d9;--yellow:#ffbf1f;--red:#dc3d2a;--teal:#127d84;--rose:#c23a62;--white:#fffaf0}
+.is-3d .strip{background:var(--paper)}
+.is-3d .strip a>b{background:var(--paper)}
+.is-3d .strip a.passed>b{background:var(--ink)}
+.is-3d .sign{background:var(--ink);border-radius:0;box-shadow:inset 0 3px 0 var(--ink),inset 0 7px 0 var(--red),inset 0 8px 0 var(--ink),inset 0 11px 0 var(--yellow);padding:19px 24px 8px}
+.is-3d .board{background:var(--yellow);border:3px solid var(--ink);box-shadow:none}
+.is-3d .hoarding{background:var(--paper);border:9px solid var(--red);box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--ink),inset 0 0 0 9px var(--yellow),inset 0 0 0 11px var(--ink)}
+.is-3d .bio{background:var(--paper);border:3px solid var(--ink);padding:clamp(10px,2svh,30px) clamp(18px,2.4vw,36px) clamp(6px,1.2svh,20px)}
+.is-3d dl{margin-top:clamp(8px,1.8svh,26px)}
+.is-3d .home{padding-bottom:clamp(8px,6svh,60px)}
+.is-3d .contact{gap:clamp(10px,2svh,26px)}
+.is-3d .gates a{min-height:clamp(84px,15svh,176px)}
+.is-3d .contact .lead{background:var(--paper);border:3px solid var(--ink);padding:8px 18px 5px}
+.is-3d .map{padding-block:10px 6px;background:var(--ink);border-radius:0;box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 6px var(--yellow)}
+.is-3d .map ul>li::before{background:var(--c);box-shadow:none}
+.is-3d .map ol li::before{background:var(--paper);box-shadow:none}
+.is-3d .fan{filter:none}
+.is-3d .interchange{background:var(--paper);box-shadow:0 0 0 5px var(--paper)}
+.is-3d .led{border-color:var(--ink);background:radial-gradient(circle,rgb(255 181 46/.1) .8px,transparent 1.2px) 0 0/4px 4px,#0f0c1b;box-shadow:inset 0 0 0 3px var(--yellow)}
+.is-3d .gates a{background:var(--ink);box-shadow:none;border:3px solid var(--ink)}
+.is-3d .gates b{background:var(--yellow)}
+.is-3d .gates li:nth-child(1) b{background:var(--red);color:var(--white)}
+.is-3d .gates li:nth-child(2) b{background:var(--teal);color:var(--white)}
+.is-3d .gates li:nth-child(4) b{background:var(--rose);color:var(--white)}
+.is-3d .back{background:var(--ink);border-radius:0;box-shadow:inset 0 4px 0 var(--yellow)}
+.is-3d .motion{background:var(--ink)}
 @media (max-width:760px){
-  .is-3d .sign{margin-top:12px}
+  .is-3d .sign{margin-top:12px;padding-top:18px}
+  .is-3d .bio{padding:12px 14px 4px}
+  .is-3d .gates a{min-height:84px}
   .is-3d .lead{font-size:18px}
   .is-3d .hoarding{min-height:96px}
   .is-3d .map{min-height:380px;padding-right:12px}
   .is-3d .about{gap:14px;padding-bottom:24px}
 }
 @media (max-height:720px) and (min-width:761px){
-  .is-3d .sign{padding:12px 20px 7px}
+  .is-3d .sign{padding:15px 20px 5px}
+  .is-3d .bio{padding:6px 18px 2px}
+  .is-3d dl{margin-top:6px}
+  .is-3d dl div{padding:5px 0}
+  .is-3d .contact{gap:9px}
+  .is-3d .contact .lead{padding:4px 14px 2px}
+  .is-3d .gates a{min-height:84px}
   .is-3d .map{min-height:234px}
   .is-3d h3{font-size:21px;padding-bottom:14px}
   .is-3d .map ol{padding-top:16px;font-size:15px}

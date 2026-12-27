@@ -1,5 +1,7 @@
 // The train: real openings in a steel shell, a lit interior you can see into, sliding doors.
 import * as THREE from 'three';
+import { treat } from './paint.js';
+import { TEAL } from './art.js';
 import { merge } from './merge.js';
 import * as T from './textures.js';
 import { Person, clothInside } from './people.js';
@@ -48,9 +50,9 @@ export class Train extends THREE.Group {
     const M = {
       steel: std({ map: T.steel(), roughnessMap: T.steelRough(), metalnessMap: T.steelRough(), bumpMap: T.steelBump(), bumpScale: 1.4, roughness: 1, metalness: 1, envMapIntensity: 1.15 }),
       nose: std({ map: T.nose(), roughnessMap: T.noseRough(), metalnessMap: T.noseRough(), roughness: 1, metalness: 1, envMapIntensity: 1.25, side: THREE.DoubleSide }),
-      roof: std({ color: '#8e979b', metalness: .75, roughness: .5, side: THREE.DoubleSide }), dark: std({ color: '#1b1f21', metalness: .4, roughness: .7 }), frame: std({ color: '#33393b', metalness: .6, roughness: .55 }),
+      roof: std({ color: '#1d8088', metalness: .1, roughness: .45, side: THREE.DoubleSide }), dark: std({ color: '#1b1f21', metalness: .4, roughness: .7 }), frame: std({ color: '#33393b', metalness: .6, roughness: .55 }),
       glass: std({ color: '#0a151b', transparent: true, opacity: .34, roughness: .04, metalness: .1, envMapIntensity: 1.7, depthWrite: false }),
-      leaf: std({ color: '#c6cccd', metalness: .95, roughness: .34, envMapIntensity: 1.1 }), yellow: std({ color: '#f3b400', roughness: .4, metalness: .1 }), rubber: std({ color: '#0c0e0f', roughness: .8 }),
+      leaf: std({ color: TEAL, metalness: .05, roughness: .4 }), yellow: std({ color: '#f3b400', roughness: .4, metalness: .1 }), rubber: std({ color: '#0c0e0f', roughness: .8 }),
       wall: std({ color: '#d5d3c6', emissive: '#b9ae90', emissiveIntensity: .62, roughness: .5 }), floor: std({ color: '#4d5254', emissive: '#4a4535', emissiveIntensity: .5, roughness: .4 }), ceiling: new THREE.MeshBasicMaterial({ color: '#d8d0bb' }),
       tube: new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.9, 2.35) }), seat: std({ color: '#1f5f94', emissive: '#1f5f94', emissiveIntensity: .35, roughness: .45 }), pole: std({ color: '#e6eaeb', metalness: 1, roughness: .14, emissive: '#55503f', emissiveIntensity: .5 }),
       wheel: std({ color: '#777f82', metalness: .9, roughness: .4 }),
@@ -94,7 +96,7 @@ export class Train extends THREE.Group {
 
     // Side display
     const c = document.createElement('canvas'); c.width = 448; c.height = 288; this.pad = c.getContext('2d'); this.led = new THREE.CanvasTexture(c); this.led.colorSpace = THREE.SRGBColorSpace;
-    const frame = mesh(new THREE.BoxGeometry(1.5, .98, .06), M.rubber); frame.position.set(-(FRONT + CAB) + 11.35, 2.42, 1.51); const face = mesh(new THREE.PlaneGeometry(1.4, .9), new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false })); face.position.set(-(FRONT + CAB) + 11.35, 2.42, 1.545);
+    const frame = mesh(new THREE.BoxGeometry(1.5, .98, .06), M.rubber); frame.position.set(-(FRONT + CAB) + 11.35, 2.42, 1.51); const face = mesh(new THREE.PlaneGeometry(1.4, .9), treat(new THREE.MeshBasicMaterial({ map: this.led, toneMapped: false }), .5)); face.position.set(-(FRONT + CAB) + 11.35, 2.42, 1.545);
     // Headlights
     const lamp = join([-.86, .86].map(z => at(new THREE.SphereGeometry(.1, 16, 10).scale(.7, .8, 1.5), -.52, 1.3, z))); mesh(lamp, new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.4, 4.2) }));
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.soft(), color: '#ffe9b8', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); this.glow.position.set(-.4, 1.3, 1.2); this.glow.scale.setScalar(2); this.add(this.glow);
