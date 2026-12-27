@@ -83,7 +83,7 @@ export function buildStations(view, names, small) {
     } else {
       put(M.green, cube(len + 1, .32, .12, mid, 10.62 + up, EDGE + .1), out); put(M.wood, cube(len + 1, .06, 9, mid, 10.72 + up, EDGE + 4.6), out); put(M.green, cube(len + 1, .05, .26, mid, 10.8 + up, EDGE + .1), out);
       for (let x = x0 - .4, q = 0; x < x1 + .4; x += .34, q++) put([M.scallopA, M.scallopB, M.scallopC, M.scallopB][q % 4], at(new THREE.CylinderGeometry(.13, .13, .05, 12).rotateX(Math.PI / 2), x, 10.44 + up, EDGE + .1), out);
-      const n = Math.max(2, Math.round(W / 6)); for (let q = 0; q < n; q++) { const x = i * S + W * (q + .5) / n; put(M.black, cube(.03, .42, .03, x, 10.3 + up, EDGE + .5), out); put(M.green, at(new THREE.ConeGeometry(.26, .16, 20, 1, true), x, 10.08 + up, EDGE + .5), out); put(M.warm, at(new THREE.SphereGeometry(.085, 12, 8), x, 10 + up, EDGE + .5), out); glows.push([x, 9.98 + up, EDGE + .5, 1.5, '#ffd68a', .5, 1]); }
+      const near = (D - EDGE - .5) / D, gap = view.roofGap(i), from = gap ? cam + (gap[0] + .6) * near : i * S, room = gap ? (gap[1] - gap[0] - 1.5) * near : W, n = gap ? (room > 0 ? Math.max(1, Math.round(room / 6)) : 0) : Math.max(2, Math.round(W / 6)); for (let q = 0; q < n; q++) { const x = from + room * (q + .5) / n; put(M.black, cube(.03, .42, .03, x, 10.3 + up, EDGE + .5), out); put(M.green, at(new THREE.ConeGeometry(.26, .16, 20, 1, true), x, 10.08 + up, EDGE + .5), out); put(M.warm, at(new THREE.SphereGeometry(.085, 12, 8), x, 10 + up, EDGE + .5), out); glows.push([x, 9.98 + up, EDGE + .5, 1.5, '#ffd68a', .5, 1]); }
       for (const s of [-1, 1]) for (const d of [-1, 1]) put(M.green, at(new THREE.BoxGeometry(1.5, .1, .1).rotateZ(d * .8), cam + s * half + d * .5, 10.1 + up, zc), out);
     }
   }

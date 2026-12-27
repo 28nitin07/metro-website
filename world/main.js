@@ -94,6 +94,9 @@ let set = null, mirrorT = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFl
 function build() {
   if (set) { set.all.forEach(p => { scene.remove(p.root); (p.dispose || (() => p.root.traverse(m => { m.geometry?.dispose?.(); })))(); }); set.boards.forEach(b => scene.remove(b)); }
   view = readPage(); const v = view, d0 = v.cam(0) - v.W * 1.2, d1 = 2 * v.S, e0 = 3 * v.S + v.W * .6, e1 = v.cam(4) + v.W * 1.5;
+  // The departures board hangs top right, unless a page's words need the room. Roof lamps hang in the gap between it and the name sign.
+  const bw = Math.min(4.6, v.W * .29), bh = bw / 3, bx = v.W / 2 - v.pad - bw, edge = v.top - v.head * v.k - .25, hasBoard = i => !words[i].some(w => w.x1 > bx - .2 && w.y1 - .3 > edge - bh - .4);
+  v.roofGap = i => hasBoard(i) ? [Math.max(-v.W / 2, ...words[i].filter(w => w.x1 < bx && w.y1 > edge - .9).map(w => w.x1)), bx - .1] : null;
   const st = buildStations(v, names, small), day = buildCity(v, false, [0, 1], roofFor([0, 1]), small), dusk = buildCity(v, true, [4], roofFor([4]), small), crowd = buildCrowd(v, small);
   const lanes = [[-19.2, 4.45, 8.5, 9, 1], [-22.2, 4.45, -10, 9, 1], [-26.5, -3, 6, 7], [-29, -3, -7, 8]];
   const cars = buildTraffic(lanes, d0 - 30, d1 + 20, false, small), carsE = buildTraffic(lanes, e0 - 30, e1 + 20, true, small);
@@ -103,7 +106,7 @@ function build() {
   const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(4, -22, 1.1, 1), clearing(4, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
   const steam = buildSteam([[v.cam(0) + v.W * .62, -3, -15], [v.cam(1) - v.W * .7, -3, -17]]);
   const dayG = [day, cars, birds, kites, steam], duskG = [dusk, carsE, birdsE, kitesE], all = [st, crowd, ...dayG, ...duskG]; all.forEach(p => scene.add(p.root));
-  const bw = Math.min(4.6, v.W * .29), boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bw / 3, z = 4.6, f = D / (D - z), edge = v.top - v.head * v.k - .25; const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = !words[i].some(w => w.x1 > v.W / 2 - v.pad - bw - .2 && w.y1 - .3 > edge - h - .4); scene.add(g); return g; });
+  const boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bh, z = 4.6, f = D / (D - z); const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = hasBoard(i); scene.add(g); return g; });
   set = { st, crowd, dayG, duskG, all, boards, seen: new Set() }; size();
 }
 // Flyover and elevated railway in the middle distance
