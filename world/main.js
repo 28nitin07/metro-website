@@ -1,0 +1,173 @@
+// The live 3D backdrop. The page scrolls as normal HTML; this camera follows it exactly.
+import * as THREE from 'three';
+import * as T from './textures.js';
+import { merge } from './merge.js';
+import { Train } from './train.js';
+import { buildCity } from './city.js';
+import { buildStations, FLOOR } from './stations.js';
+import { buildCrowd, buildTraffic, buildBirds, buildKites, buildSteam, buildExpress } from './life.js';
+
+const $ = s => document.querySelector(s), html = document.documentElement, body = document.body;
+const scroller = $('.scroller'), stations = [...document.querySelectorAll('.station')], names = stations.map(s => s.dataset.name);
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), D = 26, EYE = 3, { clamp, smoothstep, lerp } = THREE.MathUtils;
+const small = matchMedia('(max-width:760px), (pointer:coarse)').matches;
+
+const canvas = document.createElement('canvas'); canvas.className = 'live'; canvas.setAttribute('aria-hidden', 'true');
+const gl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+gl.toneMapping = THREE.NeutralToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
+let dpr = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.75);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(1); camera.layers.enable(1);
+scene.fog = new THREE.Fog('#dfe6e2', 40, 420);
+
+// ---- Sky with drifting clouds ----
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  depthTest: false, depthWrite: false, uniforms: { t: { value: 0 }, x: { value: 0 }, asp: { value: 1 }, dusk: { value: 0 }, hz: { value: .25 }, sun: { value: new THREE.Vector2(.5, .4) } },
+  vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}',
+  fragmentShader: `varying vec2 u;uniform float t,x,asp,dusk,hz;uniform vec2 sun;
+    float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<${small ? 4 : 6};i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+    vec3 L(vec3 c){return pow(c,vec3(2.2));}
+    void main(){ float y=clamp((u.y-hz)/(1.-hz),0.,1.);
+      vec3 day=mix(L(vec3(.93,.93,.88)),L(vec3(.62,.80,.91)),smoothstep(0.,.75,y)); day=mix(day,L(vec3(.44,.68,.86)),smoothstep(.5,1.2,y));
+      vec3 eve=mix(L(vec3(1.,.87,.62)),L(vec3(.98,.70,.46)),smoothstep(0.,.45,y)); eve=mix(eve,L(vec3(.80,.55,.50)),smoothstep(.45,1.1,y));
+      vec3 c=mix(day,eve,dusk); float persp=1./(y*1.5+.32); vec2 q=vec2((u.x-.5)*asp*persp+x,persp*1.9);
+      float d=fbm(q*2.1+vec2(t*.03,t*.006)); float e=fbm(q*2.1+vec2(t*.03+.1,t*.006+.12)); float k=smoothstep(.43,.68,d)*smoothstep(.02,.3,y);
+      vec3 cl=mix(mix(L(vec3(.99,.985,.96)),L(vec3(.80,.86,.89)),smoothstep(-.06,.12,e-d+.03)),mix(L(vec3(1.,.90,.70)),L(vec3(.90,.60,.52)),smoothstep(-.05,.1,e-d+.02)),dusk); c=mix(c,cl,k*mix(.72,.6,dusk));
+      vec2 s=(u-sun)*vec2(asp,1.); float r=length(s); c+=dusk*(L(vec3(1.,.86,.55))*smoothstep(.062,.056,r)*1.1+L(vec3(1.,.72,.38))*.5*exp(-r*5.));
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+
+// ---- Light ----
+const key = new THREE.DirectionalLight('#fff', 3), fill = new THREE.HemisphereLight('#dcecf5', '#8d8068', 1.2), front = new THREE.DirectionalLight('#fff', .5), lamp = new THREE.PointLight('#ffb866', 0, 16, 1.4);
+key.castShadow = true; key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .03; key.shadow.radius = 3;
+for (const l of [key, fill, front, lamp]) { l.layers.enable(1); scene.add(l); } scene.add(key.target, front.target);
+const MOODS = {   // key colour, strength, direction | hemisphere sky, ground, strength | front fill | fog colour, near, far | exposure
+  day: ['#fff0d8', 3.3, [-9, 15, 13], '#cfe4f0', '#a08f74', 1.25, .45, '#dde4df', 40, 430], under: ['#fff1d6', 1.5, [-2, 16, 7], '#e6dcc4', '#5a5044', .82, .5, '#1a1714', 30, 90], dusk: ['#ffb472', 2.7, [13, 7, 11], '#f3c4a0', '#7d5f55', 1.15, .4, '#f2c494', 34, 330],
+};
+const mixMood = (a, b, k) => {
+  const c = i => new THREE.Color(a[i]).lerp(new THREE.Color(b[i]), k), n = i => lerp(a[i], b[i], k);
+  key.color = c(0); key.intensity = n(1); key.userData.dir = a[2].map((v, i) => lerp(v, b[2][i], k)); fill.color = c(3); fill.groundColor = c(4); fill.intensity = n(5); front.intensity = n(6); scene.fog.color = c(7); scene.fog.near = n(8); scene.fog.far = n(9);
+};
+
+// ---- What the steel reflects ----
+function surroundings(kind) {
+  const s = new THREE.Scene(), P = { day: ['#5b9bc9', '#f3f1e6', '#6f675a'], under: ['#15130f', '#3a352c', '#25211b'], dusk: ['#a8707a', '#ffcf8e', '#4d3c38'] }[kind];
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: new THREE.Color(P[0]) }, b: { value: new THREE.Color(P[1]) }, c: { value: new THREE.Color(P[2]) } }, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;uniform vec3 a,b,c;void main(){gl_FragColor=vec4(p.y>0.?mix(b*1.15,a,pow(p.y,.45)):mix(b*.55,c,smoothstep(0.,.12,-p.y)),1.);}' })));
+  const add = (w, h, d, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); s.add(m); };
+  if (kind === 'under') { for (const z of [-12, 6, 14, 24]) add(70, .7, 1.5, 0, 15, z, '#fff0d0', 11); for (let x = -30; x <= 30; x += 7.5) add(.8, 22, .8, x, 6, 26, '#0c0f0d', 1); add(80, 5, 1, 0, 4, 32, '#d9d3c2', .7); }
+  else { const r = T.rng(5); for (let x = -40; x < 42; x += 7) { const h = 5 + r() * 12; add(6, h, 3, x, h / 2 - 3, 34, kind === 'day' ? '#8b7a68' : '#5b4346', .8); } add(4, 4, 4, kind === 'day' ? -22 : 26, kind === 'day' ? 30 : 9, 26, '#fff2d2', 40); }
+  const g = new THREE.PMREMGenerator(gl), t = g.fromScene(s, .012).texture; g.dispose(); return t;
+}
+
+// ---- Measure the page: buildings must stay below its words ----
+const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .map, .led, .gates, .back';
+let view, words;
+function readPage() {
+  const v = view3d(); v.D = D; v.eye = EYE; v.S = v.stop * v.k; v.cam = i => i * v.S + v.W / 2;
+  words = stations.map(s => { const o = s.getBoundingClientRect(); return [...s.querySelectorAll(WORDS)].map(e => { const r = e.getBoundingClientRect(), x = (r.left - o.left) * v.k - v.W / 2; return { x0: x - .5, x1: x + r.width * v.k + .5, y0: v.yb + (v.vh - r.bottom) * v.k - .35, y1: v.yb + (v.vh - r.top) * v.k + .3 }; }).filter(r => r.y1 - r.y0 > .7); });
+  return v;
+}
+const roofFor = stops => (x0, x1, z) => { const f = D / (D - z); let top = 1e3; for (const i of stops) { const c = view.cam(i), a = (x0 - c) * f, b = (x1 - c) * f; if (b < -view.W / 2 || a > view.W / 2) continue; for (const w of words[i]) if (b > w.x0 && a < w.x1) top = Math.min(top, EYE + (w.y0 - EYE) / f); } return top; };
+// A clear patch of open sky at a stop, for kites
+function clearing(i, z, size, side, high = size) { const f = D / (D - z), r = size * f, h = high * f; for (let y = view.top - view.head * view.k - .7 - h; y > 6; y -= .4) for (let q = 0; q < 1; q += .04) { const x = side * view.W * (.46 - q * .9) ; if (Math.abs(x) + r > view.W / 2) continue; if (!words[i].some(w => x + r > w.x0 && x - r < w.x1 && y + h > w.y0 && y - h < w.y1)) return [view.cam(i) + x / f, EYE + (y - EYE) / f, z]; } return null; }
+
+// ---- Departure board: real time, and a real countdown to the next express ----
+const PERIOD = 24, pad = document.createElement('canvas'); pad.width = 768; pad.height = 256; const ink = pad.getContext('2d'), padT = new THREE.CanvasTexture(pad); padT.colorSpace = THREE.SRGBColorSpace; padT.anisotropy = 8; let said = '';
+function board(left, here) {
+  const now = new Date(), time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), next = names[here + 1] || names[0], key2 = time + left + next; if (key2 === said) return; said = key2; const g = ink;
+  g.fillStyle = '#0a0b0b'; g.fillRect(0, 0, 768, 256); g.textBaseline = 'middle'; g.fillStyle = '#1b1d1d'; g.fillRect(0, 127, 768, 3);
+  g.fillStyle = '#ffc70a'; g.beginPath(); g.arc(64, 66, 40, 0, 7); g.fill(); g.fillStyle = '#0a0b0b'; g.font = '800 54px "Anek Latin",sans-serif'; g.textAlign = 'center'; g.fillText('N', 64, 72);
+  g.font = '700 60px "Anek Latin",sans-serif'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(next, 128, 72, 330); g.fillText('Express', 128, 198, 330); g.textAlign = 'right'; g.font = '800 62px Doto,monospace'; g.fillStyle = '#8fe388'; g.fillText(time, 742, 70, 300); g.fillStyle = '#ffb52e'; g.fillText(left < 0 ? 'paused' : left ? left + ' s' : 'passing', 742, 196, 300);
+  g.fillStyle = '#35b7e8'; g.save(); g.translate(64, 192); g.rotate(Math.PI / 4); g.fillRect(-28, -28, 56, 56); g.restore(); padT.needsUpdate = true;
+}
+
+// ---- Build ----
+const envs = { day: surroundings('day'), under: surroundings('under'), dusk: surroundings('dusk') }, train = new Train(small ? 2 : 3); scene.add(train);
+const expresses = [buildExpress(train), buildExpress(train)]; expresses.forEach(e => scene.add(e));
+let set = null, mirrorT = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 0 });
+function build() {
+  if (set) { set.all.forEach(p => { scene.remove(p.root); (p.dispose || (() => p.root.traverse(m => { m.geometry?.dispose?.(); })))(); }); set.boards.forEach(b => scene.remove(b)); }
+  view = readPage(); const v = view, d0 = v.cam(0) - v.W * 1.2, d1 = 2 * v.S, e0 = 3 * v.S + v.W * .6, e1 = v.cam(4) + v.W * 1.5;
+  const st = buildStations(v, names, small), day = buildCity(v, false, [0, 1], roofFor([0, 1]), small), dusk = buildCity(v, true, [4], roofFor([4]), small), crowd = buildCrowd(v, small);
+  const lanes = [[-19.2, 4.45, 8.5, 9, 1], [-22.2, 4.45, -10, 9, 1], [-26.5, -3, 6, 7], [-29, -3, -7, 8]];
+  const cars = buildTraffic(lanes, d0 - 30, d1 + 20, false, small), carsE = buildTraffic(lanes, e0 - 30, e1 + 20, true, small);
+  for (const [g, a, b, tone] of [[day.root, d0 - 40, d1 + 20, '#fbf6ea'], [dusk.root, e0 - 20, e1 + 40, '#d9c0ac']]) elevated(g, a, b, tone);
+  const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return buildBirds(c ? c[0] : gap, c ? c[1] - 1.1 : 17, -34, c || !v.tall ? n : 0); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 - 2), birdsE = flock(4, small ? 6 : 10, v.cam(4) + v.W * 3);
+  const spots = [clearing(0, -18, 1.1, 1), clearing(0, -30, 1.2, -1), clearing(1, -22, 1.1, 1)].filter(Boolean), cols = [['#e8412c', '#ffc70a'], ['#2f9a8f', '#f4efe2'], ['#f2b80c', '#c4286b'], ['#d8325c', '#f4efe2']];
+  const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(4, -22, 1.1, 1), clearing(4, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
+  const steam = buildSteam([[v.cam(0) + v.W * .62, -3, -15], [v.cam(1) - v.W * .7, -3, -17]]);
+  const dayG = [day, cars, birds, kites, steam], duskG = [dusk, carsE, birdsE, kitesE], all = [st, crowd, ...dayG, ...duskG]; all.forEach(p => scene.add(p.root));
+  const bw = Math.min(4.6, v.W * .29), boards = [0, 1, 2, 3, 4].map(i => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bw / 3, z = 4.6, f = D / (D - z), edge = v.top - v.head * v.k - .25; const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), new THREE.MeshBasicMaterial({ map: padT, toneMapped: false })); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = !words[i].some(w => w.x1 > v.W / 2 - v.pad - bw - .2 && w.y1 - .3 > edge - h - .4); scene.add(g); return g; });
+  set = { st, crowd, dayG, duskG, all, boards, seen: new Set() }; size();
+}
+// Flyover and elevated railway in the middle distance
+function elevated(g, a, b, tone) {
+  const conc = new THREE.MeshStandardMaterial({ map: T.concrete(), color: tone, roughness: 1 }), steel = new THREE.MeshStandardMaterial({ color: '#4d665b', roughness: .7, metalness: .2 }), L = b - a, m = (a + b) / 2, geo = [], st = [];
+  const c = (list, w, h, d, x, y, z) => list.push(new THREE.BoxGeometry(w, h, d).toNonIndexed().translate(x, y, z)); c(geo, L, .5, 7.4, m, 4.18, -20.7); for (const z of [-17, -24.3]) c(geo, L, .4, .22, m, 4.62, z);
+  c(st, L, .9, 7, m, 5.1, -46); c(st, L, .1, .1, m, 6.6, -42.4); for (let x = a; x < b; x += 15) { c(geo, 1.5, 7.6, 1.6, x, .2, -20.7); c(geo, 3, .8, 5.4, x, 3.6, -20.7); } for (let x = a + 4; x < b; x += 11) { for (const z of [-43, -49]) c(st, .5, 9.4, .5, x, .3, z); c(st, 11, .3, .3, x, 4, -43); } for (let x = a; x < b; x += 2.4) c(st, .08, 1, .08, x, 6.1, -42.4);
+  joinInto(geo, conc, g); joinInto(st, steel, g);
+}
+function joinInto(l, m, g) { const k = new THREE.Mesh(merge(l), m); k.receiveShadow = false; g.add(k); }
+
+function size() {
+  gl.setPixelRatio(dpr); gl.setSize(innerWidth, view.vh, false); const w = Math.round(innerWidth * dpr), h = Math.round(view.vh * dpr), f = D / (D - 4.85);
+  const band = clamp((EYE + (FLOOR - EYE) * f - view.yb) / view.H + .012, .04, .3); view.band = band; mirrorT.setSize(Math.max(8, w >> 1), Math.max(8, Math.round(h * band) >> 1)); set.st.mirror.image.value = mirrorT.texture; set.st.mirror.size.value.set(w, h); set.st.mirror.band.value = band; sky.material.uniforms.asp.value = w / h;
+}
+// Window onto the world: the plane of the page never moves, only the eye behind it
+function aim(cam, x, ex, ey) {
+  const n = .5, far = 700, s = n / D, l = (-view.W / 2 - ex) * s, r = (view.W / 2 - ex) * s, t = (view.top - EYE - ey) * s, b = (view.yb - EYE - ey) * s;
+  cam.position.set(x + ex, EYE + ey, D); cam.updateMatrixWorld(); cam.projectionMatrix.makePerspective(l, r, t, b, n, far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  mirrorCam.position.set(x + ex, 2 * FLOOR - EYE - ey, D); mirrorCam.updateMatrixWorld(); mirrorCam.projectionMatrix.makePerspective(l, r, -b, -(b + (t - b) * view.band), n, far); mirrorCam.projectionMatrixInverse.copy(mirrorCam.projectionMatrix).invert();
+}
+
+// ---- Run ----
+const eye = { x: 0, y: 0, tx: 0, ty: 0 }; let t = 40, last = 0, prevX = null, speed = 0, lead = 0, rolled = 0, slow = 0, count = 0, dirty = true, paused = calm.matches, env = '';
+if (!small) addEventListener('pointermove', e => { eye.tx = (e.clientX / innerWidth - .5) * 1.5; eye.ty = -(e.clientY / innerHeight - .5) * .5; }, { passive: true });
+function step(dt) {
+  const x = scroller.scrollLeft * view.k, p = x / view.S, cam = x + view.W / 2; if (prevX === null) prevX = x;
+  const v = clamp((x - prevX) / Math.max(dt, .004), -70, 70); rolled += x - prevX; prevX = x; speed += (v - speed) * Math.min(1, dt * 9); lead += (clamp(speed * .055, -2.2, 2.2) - lead) * Math.min(1, dt * 4);
+  if (!paused) { t += dt; eye.x += (eye.tx + Math.sin(t * .21) * .22 - eye.x) * Math.min(1, dt * 2.5); eye.y += (eye.ty + Math.sin(t * .17) * .05 - eye.y) * Math.min(1, dt * 2.5); }
+  const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, 4);
+  mixMood(night ? MOODS.dusk : MOODS.day, MOODS.under, under);
+  const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envs[want]; } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
+  key.target.position.set(cam, 1, 2); key.position.set(cam + key.userData.dir[0] * 2, 1 + key.userData.dir[1] * 2, 2 + key.userData.dir[2] * 2); front.position.set(cam - 8, 19, 30); front.target.position.set(cam, 3, 0);
+  const sc = key.shadow.camera, w = view.W / 2 + 7; if (sc.right !== w) { sc.left = -w; sc.right = w; sc.top = 14; sc.bottom = -14; sc.near = 4; sc.far = 80; sc.updateProjectionMatrix(); }
+  let near = null, best = 1e9; if (under > .05) for (const l of set.st.lamps) { const q = Math.abs(l[0] - cam); if (l[1] < 8 && q < best) { best = q; near = l; } } if (near) lamp.position.set(near[0], 5.6, 6.2); lamp.intensity = near ? 60 * under * smoothstep(9 - best, 0, 7) : 0;
+
+  const nose = cam + view.W * .5 / (D / (D - 4.5)) * (view.W < 12 ? .84 : .8) + lead; train.position.set(nose, 0, 3); train.say(stopped ? 'Now at' : 'Next', stopped ? names[here] : body.dataset.next || names[here]);
+  train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || p < 1.7 || p > 3.3;
+  const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(.5 + (view.sunX ?? .3), u.hz.value + .16);
+  const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
+  set.st.under.visible = p > .9 && p < 4.1; set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
+  set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });
+
+  // Express: over the city outdoors, through the centre tracks underground
+  const phase = t % PERIOD, run = 5.2; board(paused ? -1 : Math.max(0, Math.ceil(PERIOD - run - phase)), here); const e = expresses[0], f = expresses[1], q = (phase - (PERIOD - run)) / run; e.visible = f.visible = q > 0;
+  if (q > 0) { const len = small ? 34 : 50; if (under < .5) { const half = view.W / 2 / (D / (D + 46)); e.position.set(lerp(cam - half - 6, cam + half + len + 6, q), 5.6, -46); } else e.position.set(lerp(2 * view.S + view.W - 30, 3 * view.S + len + 30, q), 0, -5.4); f.visible = false; }
+  aim(camera, cam, eye.x, eye.y);
+}
+function draw() {
+  gl.info.reset(); const sh = gl.shadowMap.autoUpdate; sky.visible && (sky.material.visible = true);
+  gl.setRenderTarget(mirrorT); gl.toneMapping = THREE.NoToneMapping; gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; gl.setRenderTarget(null); gl.toneMapping = THREE.NeutralToneMapping; gl.render(scene, camera); gl.shadowMap.autoUpdate = sh;
+}
+function frame(now) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
+  if (paused && !dirty && scroller.scrollLeft * view.k === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) return; dirty = false;
+  step(calm.matches ? 1 : dt); draw();
+  if (raw < 200 && document.visibilityState === 'visible') { slow += raw; if (++count === 50) { const ms = slow / 50; slow = count = 0; if (ms > 24 && dpr > .75) { dpr = Math.max(.75, dpr * .82); size(); } } }   // keep it smooth on slower machines
+}
+
+setInterval(() => { if (paused) dirty = true; }, 15000);          // the clock still keeps time while motion is off
+const button = $('.motion');
+const label = () => { button.setAttribute('aria-label', paused ? 'Play background motion' : 'Pause background motion'); button.dataset.on = !paused; };
+button?.addEventListener('click', () => { paused = !paused; dirty = true; label(); });
+calm.addEventListener('change', () => { paused = calm.matches; dirty = true; label(); });
+
+await document.fonts.ready; await Promise.all(['700 60px "Anek Latin"', '800 60px Doto'].map(f => document.fonts.load(f)));
+build(); let wait = 0; new ResizeObserver(() => { clearTimeout(wait); wait = setTimeout(() => { const v = view3d(); if (Math.abs(v.W - view.W) > .01 || v.vh !== view.vh) { build(); dirty = true; } }, 180); }).observe(scroller);
+canvas.addEventListener('webglcontextlost', () => { canvas.remove(); dispatchEvent(new Event('world-failed')); });
+body.prepend(canvas); step(.016); draw(); label(); button.hidden = false; requestAnimationFrame(() => canvas.classList.add('ready')); requestAnimationFrame(frame);
+window.world = { gl, scene, get view() { return view; }, get words() { return words; }, get dpr() { return dpr; }, build, tick(s = 1 / 60, n = 1) { while (n--) step(s); draw(); } };
