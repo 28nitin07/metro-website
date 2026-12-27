@@ -16,9 +16,20 @@ There is no build step.
 |---|---|
 | `index.html` | The words, one `<section>` per station |
 | `style.css` | Layout, materials and light |
-| `train.js` | Draws the train and its passengers |
-| `scenery.js` | Paints the skyline, landmarks and trees |
 | `script.js` | Travel: keys, wheel, links and doors |
+| `world/main.js` | The live 3D backdrop: camera, light, sky, reflections, frame loop |
+| `world/train.js` | The train, its interior and doors |
+| `world/stations.js` | Track, platforms, tiled stations, tunnels, signals |
+| `world/city.js` | Buildings, Delhi landmarks, trees |
+| `world/people.js`, `world/life.js` | Passengers, traffic, the express, birds, kites, steam |
+| `world/textures.js` | Every surface, painted in code (there are no image files) |
+| `train.js`, `scenery.js` | A drawn version, used when a browser cannot run the 3D one |
+
+The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The station look borrows from the New York subway: glazed tile, mosaic borders, riveted columns and black enamel signs.
+
+- Motion stops for visitors who ask their device for less of it, and anyone can use the pause button.
+- Buildings measure the page first and stay below its words, so longer text is safe.
+- Add `?flat` to the address to see the drawn version.
 
 ## Edit it
 
