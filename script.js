@@ -5,6 +5,15 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   const [destA, destB] = $$('.dest');
+  const root = document.documentElement, live = () => root.classList.contains('is-3d');     // 3D world, or the drawn one as a fallback
+
+  // How the page maps onto the 3D world, in metres. world/main.js uses the same numbers.
+  window.view3d = () => {
+    const vh = scroller.clientHeight, vw = scroller.clientWidth, H = vw / vh < .8 ? 20 : vh <= 680 ? 21 : vh <= 760 ? 19 : 15, k = H / vh, yb = -.8 * H / 15;
+    return { vh, vw, H, W: vw * k, k, yb, tall: vw < vh, top: yb + H, stop: stations[1].offsetLeft - stations[0].offsetLeft, head: $('.strip').offsetHeight, pad: parseFloat(getComputedStyle($('.inner')).paddingLeft) * k };
+  };
+  // Words end above the road traffic outdoors, and above the train below ground.
+  const fit = () => { if (!live()) { root.style.removeProperty('--foot'); return; } const v = view3d(); const above = m => `${Math.ceil((m - v.yb) / v.k)}px`; root.style.setProperty('--foot', above(4.8)); root.style.setProperty('--foot-under', above(4.1)); };
 
   // ---- Where are we? ----
   let current = 0, raf = 0, anim = 0, settle = 0, target = null, stop = 1;
@@ -15,11 +24,11 @@
     raf = 0;
     const x = scroller.scrollLeft, p = x / stop;
     line.firstElementChild.style.setProperty('--mx', `${p / (stations.length - 1) * line.clientWidth}px`);
-    if (!calm.matches) {
+    if (!live() && !calm.matches) {
       trainBox.style.setProperty('--rot', `${(x * 3.4) % 360}deg`);
       glints.style.transform = `translate3d(${-(x % 420)}px,0,0)`;
     }
-    scenery.move(calm.matches ? Math.round(p) * stop : x);
+    if (!live()) scenery.move(calm.matches ? Math.round(p) * stop : x);
     document.body.dataset.time = p > 2.5 ? 'dusk' : 'day';
     document.body.dataset.zone = p > 1.45 && p < 3.5 ? 'under' : p >= 3.5 ? 'dusk' : 'day';
     links.forEach((a, i) => a.classList.toggle('passed', i < p - .1));
@@ -29,7 +38,7 @@
     }
     if (document.body.dataset.state === 'moving') {
       destA.textContent = 'Next';
-      destB.textContent = nameOf(target ?? (near === current ? Math.max(0, Math.min(stations.length - 1, near + Math.sign(p - near))) : near));
+      document.body.dataset.next = destB.textContent = nameOf(target ?? (near === current ? Math.max(0, Math.min(stations.length - 1, near + Math.sign(p - near))) : near));
     }
     clearTimeout(settle);
     settle = setTimeout(arrive, 110);
@@ -120,11 +129,15 @@
     if (i >= 0 && target === null && i !== base()) go(i);
   });
 
-  addEventListener('resize', () => { const i = target ?? current; halt(); measure(); scroller.scrollLeft = i * stop; scenery.resized(() => scroller.scrollLeft); paint(); });
+  addEventListener('resize', () => { const i = target ?? current; halt(); fit(); measure(); scroller.scrollLeft = i * stop; if (!live()) scenery.resized(() => scroller.scrollLeft); paint(); });
 
-  measure();
-  scenery.build();
-  document.fonts.ready.then(() => { scenery.build(); paint(); });     // again once the real type sets the layout
+  // No WebGL, or the 3D files did not arrive: use the drawn scenery instead.
+  const drawn = () => { root.classList.remove('is-3d'); fit(); measure(); scroller.scrollLeft = current * stop; scenery.build(); document.fonts.ready.then(() => { scenery.build(); paint(); }); };
+  fit(); measure();
+  if (live()) {
+    import('./world/main.js').catch(e => { console.warn('3D backdrop unavailable, using the drawn one.', e); drawn(); });
+    addEventListener('world-failed', drawn);
+  } else drawn();
   const first = stations.findIndex(s => s.id === location.hash.slice(1));
   if (first > 0) go(first, true);
   paint();

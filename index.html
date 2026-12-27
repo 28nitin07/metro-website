@@ -11,6 +11,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,400..800&family=Anek+Latin:wdth,wght@75..125,400..800&family=Doto:wght@800&display=swap">
 <link rel="stylesheet" href="style.css">
+<!-- three.js draws the live 3D backdrop. Without WebGL the page falls back to train.js and scenery.js. -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script>if (document.createElement('canvas').getContext('webgl2') && HTMLScriptElement.supports?.('importmap') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('is-3d');</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.core.min.js">
 </head>
 <body data-state="stopped">
 
@@ -146,6 +151,7 @@
   </div>
 </main>
 
+<button class="motion" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5v14M16 5v14"/><path class="play" d="M8 5l11 7-11 7z"/></svg></button>
 <p class="sr" role="status"></p>
 
 <script src="train.js"></script>
