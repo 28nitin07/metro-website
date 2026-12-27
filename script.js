@@ -124,6 +124,7 @@
 
   measure();
   scenery.build();
+  document.fonts.ready.then(() => { scenery.build(); paint(); });     // again once the real type sets the layout
   const first = stations.findIndex(s => s.id === location.hash.slice(1));
   if (first > 0) go(first, true);
   paint();

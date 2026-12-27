@@ -136,46 +136,93 @@ window.scenery = (() => {
   }
 
   // ---- Layers. Slower layers sit further away. ----
-  const SPEED = { far: .12, mid: .4, near: .72 };
+  const SPEED = { far: .12, mid: .4, tower: .6, near: .72 };
   const layers = [];
-  let vw = 0, vh = 0, stop = 1;
+  let vw = 0, vh = 0, stop = 1, blocks = [];
+  const BASE = 12;                                                      // layers sit this far above the bottom edge
+
+  // Where the words are, so nothing is painted behind them.
+  const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .gates, .back';
+  function readPage() {
+    blocks = [];
+    document.querySelectorAll('.station').forEach((st, i) => {
+      if (st.classList.contains('on-dark')) return;
+      const o = st.getBoundingClientRect();
+      st.querySelectorAll(WORDS).forEach(el => { const b = el.getBoundingClientRect(); blocks.push({ i, dusk: i > 2, x0: b.left - o.left, x1: b.right - o.left, bottom: b.bottom - o.top }); });
+    });
+  }
+  // Tallest thing that fits between x0 and x1 of a layer without touching any words.
+  function room(name, dusk, pad, x0, x1) {
+    let h = Infinity;
+    for (const b of blocks) if (b.dusk === dusk) {
+      const shift = pad + (b.i - (dusk ? 4 : 0)) * stop * SPEED[name];
+      if (b.x1 + shift + 18 > x0 && b.x0 + shift - 18 < x1) h = Math.min(h, vh - BASE - b.bottom - 16);
+    }
+    return Math.max(0, h);
+  }
+  // Outlines as [half width, height], in fractions of a monument's height.
+  const SHAPE = { qutub: [[.11, 1]], indiaGate: [[.38, 1]], lotus: [[1.36, .4], [.8, .75], [.4, 1]], tomb: [[1.06, .5], [.27, 1]] };
+  // Put a monument near `want`, moving it sideways if that lets it stand taller.
+  function monument(c, name, draw, taken, dusk, pad, want, tall, from, to) {
+    const shape = SHAPE[draw.name], least = document.querySelector('.train').offsetHeight * 1.5;
+    let best = null;
+    for (let x = from; x <= to; x += vw * .02) for (let h = tall; h >= least; h -= tall * .04) {
+      const half = shape[0][0] * h;
+      if (taken.some(t => x + half > t[0] && x - half < t[1])) continue;
+      if (!shape.every(([w, t]) => room(name, dusk, pad, x - w * h, x + w * h) >= t * h)) continue;
+      const score = h / tall - Math.abs(x - want) / vw * .7;
+      if (!best || score > best.score) best = { x, h, half, score };
+      break;
+    }
+    if (!best) return;
+    taken.push([best.x - best.half - 14, best.x + best.half + 14]); draw(c, best.x, Math.ceil(vh * .62), best.h);
+  }
   function layer(time, name, heightPct, haze, draw) {
     const dusk = time === 'dusk', travel = stop * (dusk ? 1.1 : 1.8) * SPEED[name], pad = dusk ? travel : 0;
     const w = Math.ceil(vw + travel + 40), h = Math.ceil(vh * heightPct), dpr = Math.min(devicePixelRatio || 1, 2, 8000 / w);
     const cv = document.createElement('canvas'), c = cv.getContext('2d');
-    cv.width = w * dpr; cv.height = h * dpr; cv.className = `layer ${time}`; cv.style.cssText = `width:${w}px;height:${h}px`;
+    cv.width = w * dpr; cv.height = h * dpr; cv.className = `layer ${time}`; cv.dataset.name = name; cv.style.cssText = `width:${w}px;height:${h}px`;
     c.scale(dpr, dpr); draw(c, w, h, pad, dusk);
     c.globalCompositeOperation = 'source-atop'; c.fillStyle = downward(c, 0, h, haze); c.fillRect(0, 0, w, h);
     sky.append(cv); layers.push({ cv, speed: SPEED[name], origin: dusk ? stop * 4 : 0, pad });
   }
-  function street(c, r, w, base, lo, hi, dusk, gap = 0) { for (let x = -20; x < w;) { const bw = 38 + r() * 58; building(c, r, x, base, bw, lo + r() * (hi - lo), dusk); x += bw + r() * gap; } }
+  // Rooftop tanks and aerials add up to 26px, so leave room for them too.
+  const plot = (c, r, name, pad, x, base, bw, h, dusk) => building(c, r, x, base, bw, Math.max(24, Math.min(h, room(name, dusk, pad, x, x + bw) - 26)), dusk);
+  function street(c, r, name, pad, w, base, lo, hi, dusk, gap = 0) { for (let x = -20; x < w;) { const bw = 38 + r() * 58; plot(c, r, name, pad, x, base, bw, lo + r() * (hi - lo), dusk); x += bw + r() * gap; } }
 
   function build() {
     vw = sky.clientWidth; vh = sky.clientHeight;
     const st = document.querySelectorAll('.station'); stop = st[1].offsetLeft - st[0].offsetLeft;
+    readPage();
     layers.splice(0).forEach(l => l.cv.remove());
-    const phone = vw < 760, k = phone ? .64 : 1;                        // smaller monuments keep phone text clear
+    const sunRoom = room('mid', true, stop * 1.1 * SPEED.mid, stop * 1.1 * SPEED.mid + vw * .36, stop * 1.1 * SPEED.mid + vw * .62);
+    sky.style.setProperty('--sun', `${Math.max(70, Math.min(vh * .26, 220, (sunRoom - vh * .2) / .95))}px`);
     for (const time of ['day', 'dusk']) {
       const r = seeded(time === 'day' ? 7 : 23), day = time === 'day';
-      layer(time, 'far', .4, day ? ['rgba(196,216,224,.62)', 'rgba(226,226,216,.86)'] : ['rgba(214,138,92,.66)', 'rgba(250,196,134,.86)'], (c, w, h, p, dusk) => {
-        street(c, r, w, h, h * .5, h * .74, dusk, 26);
-        for (let x = 120; x < w; x += 260 + r() * 340) building(c, r, x, h, 34 + r() * 26, h * (.78 + r() * .16), dusk);
+      layer(time, 'far', .4, day ? ['rgba(196,217,226,.74)', 'rgba(226,227,218,.9)'] : ['rgba(214,138,92,.66)', 'rgba(250,196,134,.86)'], (c, w, h, p, dusk) => {
+        street(c, r, 'far', p, w, h, h * .5, h * .7, dusk, 26);
+        for (let x = 120; x < w; x += 260 + r() * 340) plot(c, r, 'far', p, x, h, 34 + r() * 26, h * (.76 + r() * .14), dusk);
       });
-      layer(time, 'mid', .62, day ? [`rgba(206,220,224,${phone ? .42 : .2})`, `rgba(222,222,212,${phone ? .56 : .46})`] : ['rgba(150,74,48,.34)', 'rgba(240,160,100,.55)'], (c, w, h, p, dusk) => {
-        const at = f => p + vw * f, second = stop * SPEED.mid;
-        street(c, r, w, h, vh * .19, vh * .29, dusk, 90);
-        if (day) { indiaGate(c, at(phone ? .3 : .79), h, vh * .47 * k); qutub(c, at(phone ? .84 : .93), h, vh * .6 * k); lotus(c, second + vw * .5, h, vh * .33 * k); tomb(c, second + vw * .84, h, vh * .44 * k); }
-        else { tomb(c, at(phone ? .2 : .3), h, vh * .44 * k); indiaGate(c, at(.62), h, vh * .38 * k); qutub(c, at(.91), h, vh * .56 * k); }
+      layer(time, 'mid', .62, day ? ['rgba(204,220,226,.38)', 'rgba(224,225,216,.56)'] : ['rgba(150,74,48,.34)', 'rgba(240,160,100,.55)'], (c, w, h, p, dusk) => {
+        const at = f => p + vw * f, second = stop * SPEED.mid, taken = [];
+        const put = (draw, want, tall, from, to) => monument(c, 'mid', draw, taken, dusk, p, want, vh * tall, from, to);
+        street(c, r, 'mid', p, w, h, vh * .19, vh * .27, dusk, 90);
+        if (day) {
+          put(indiaGate, at(.68), .46, at(.08), at(.9));
+          put(tomb, second + vw * .84, .42, second + vw * .4, second + vw * .95); put(lotus, second + vw * .4, .36, second + vw * .1, second + vw * .95);
+        } else { put(qutub, at(.91), .56, at(.5), at(.95)); put(indiaGate, at(.68), .4, at(.4), at(.9)); put(tomb, at(.22), .42, at(.08), at(.6)); }
       });
-      layer(time, 'near', .34, day ? ['rgba(226,228,214,.12)', 'rgba(226,224,206,.3)'] : ['rgba(92,38,24,.42)', 'rgba(140,66,38,.5)'], (c, w, h, p, dusk) => {
-        for (let x = 30; x < w; x += 190 + r() * 260) building(c, r, x, h, 70 + r() * 50, vh * (.17 + r() * .09), dusk);
-        for (let x = -10; x < w; x += 60 + r() * 190) tree(c, r, x, h, vh * (.17 + r() * .055) * (phone ? .8 : 1));
+      // Closer than the other monuments, so it can stand tall at Home and be gone by About.
+      if (day) layer(time, 'tower', .62, ['rgba(204,220,226,.3)', 'rgba(224,225,216,.46)'], c => monument(c, 'tower', qutub, [], false, 0, vw * .91, vh * .6, vw * .6, vw * .95));
+      layer(time, 'near', .34, day ? ['rgba(222,228,220,.3)', 'rgba(226,226,212,.42)'] : ['rgba(92,38,24,.42)', 'rgba(140,66,38,.5)'], (c, w, h, p, dusk) => {
+        for (let x = 30; x < w; x += 190 + r() * 260) plot(c, r, 'near', p, x, h, 70 + r() * 50, vh * (.17 + r() * .07), dusk);
+        for (let x = -10; x < w; x += 60 + r() * 190) { const size = vh * (.17 + r() * .055); tree(c, r, x, h, Math.min(size, Math.max(vh * .1, room('near', dusk, p, x - size * .85, x + size * .85) / 1.55))); }
       });
     }
   }
   let timer = 0;
   return {
     build, move(x) { for (const l of layers) l.cv.style.transform = `translate3d(${-(l.pad + (x - l.origin) * l.speed)}px,0,0)`; },
-    resized(x) { if (sky.clientWidth === vw && Math.abs(sky.clientHeight - vh) < 90) return; clearTimeout(timer); timer = setTimeout(() => { build(); this.move(x()); }, 200); },
+    resized(x) { clearTimeout(timer); if (sky.clientWidth === vw && sky.clientHeight === vh) return; timer = setTimeout(() => { build(); this.move(x()); }, 200); },
   };
 })();
