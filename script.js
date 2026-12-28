@@ -10,11 +10,15 @@
 
   // How the page maps onto the 3D world, in metres. world/main.js uses the same numbers.
   window.view3d = () => {
-    const vh = scroller.clientHeight, vw = scroller.clientWidth, H = vw / vh < .8 ? 20 : vh <= 680 ? 21 : vh <= 760 ? 19 : 15, k = H / vh, yb = -.8 * H / 15;
+    const vh = scroller.clientHeight, vw = scroller.clientWidth, small = vw / vh < .8 && vh < 900, H = small ? Math.min(25, 20 + (900 - vh) / 60) : vw / vh < .8 ? 20 : vh <= 480 ? 24 : vh <= 680 ? 21 : vh <= 760 ? 19 : 15, k = H / vh, yb = -(small || vh <= 480 ? .62 : .8) * H / 15;       // short screens show a smaller train, so the words get the room
     return { vh, vw, H, W: vw * k, k, yb, tall: vw < vh, top: yb + H, stop: stations[1].offsetLeft - stations[0].offsetLeft, head: $('.strip').offsetHeight, pad: parseFloat(getComputedStyle($('.inner')).paddingLeft) * k };
   };
   // Words end above the road traffic outdoors, and above the train below ground.
   const fit = () => { if (!live()) { root.style.removeProperty('--foot'); return; } const v = view3d(); const above = m => `${Math.ceil((m - v.yb) / v.k)}px`; root.style.setProperty('--foot', above(4.8)); root.style.setProperty('--foot-under', above(4.1)); };
+
+  // A page with more on it than fits fades out at the bottom edge until you scroll to the end.
+  const inners = [...document.querySelectorAll('.inner')], hint = b => b.toggleAttribute('data-more', b.scrollHeight - b.clientHeight - b.scrollTop > 6);
+  inners.forEach(b => { b.addEventListener('scroll', () => hint(b), { passive: true }); const watch = new ResizeObserver(() => hint(b)); [b, ...b.children].forEach(e => watch.observe(e)); });
 
   // ---- Where are we? ----
   let current = 0, raf = 0, ride = null, drag = null, settle = 0, target = null, stop = 1, lineW = 1, edge = 0, pace = 0, lastX = 0, lastT = 0;

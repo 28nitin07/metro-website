@@ -18,7 +18,8 @@ There is no build step.
 | `style.css` | Layout, materials and light |
 | `script.js` | Travel: keys, wheel, swipes, links and doors |
 | `blog/` | One page per post, the list of all posts, and `blog.css` for both |
-| `world/main.js` | The live 3D backdrop: camera, light, sky, reflections, frame loop |
+| `world/main.js` | The live 3D backdrop: camera, light, sky, frame loop |
+| `world/glow.js` | What the metal and glass reflect |
 | `world/paint.js` | Turns each 3D frame into an illustration: brushwork, ink lines, pigment |
 | `world/art.js` | Truck-art train panels and the two tunnel mosaics |
 | `world/train.js` | The train, its interior and doors |
@@ -33,6 +34,8 @@ The 3D world uses [three.js](https://threejs.org), loaded from jsDelivr. The sta
 - Motion stops for visitors who ask their device for less of it, and anyone can use the pause button.
 - Buildings measure the page first and stay below its words, so longer text is safe.
 - The first station appears first; the tunnels and the evening city are prepared quietly while you read. On slower devices the picture gets a little softer, never mid-ride.
+- The Hindi font is large, so the font link in `index.html` and `blog/index.html` asks only for the letters in use. If you change any Hindi text, add its letters after `text=` in both places it appears in each file.
+- On phones, sizes follow the height of the screen. A page with more text than fits scrolls up and down, and fades at the bottom edge.
 - The list of files at the top of `index.html` lets browsers fetch everything at once. Add new `world/` files there, and change the three.js version in every place it appears.
 - Add `?flat` to the address to see the drawn version.
 

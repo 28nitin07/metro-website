@@ -24,11 +24,11 @@ function sheet(x0, x1, y0, y1, z, size, shade) {
 const slab = (w, h, d, x, y, z, s = 3) => { const g = cube(w, h, d, x, y, z), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) { const nx = Math.abs(n.getX(i)) > .5, ny = Math.abs(n.getY(i)) > .5; uv.setXY(i, (nx ? p.getZ(i) : p.getX(i)) / s, (ny ? p.getZ(i) : p.getY(i)) / s); } return g; };
 
 // Riveted I-beam
-const rivet = new THREE.OctahedronGeometry(.03, 0);
+const RIVET = new THREE.OctahedronGeometry(.03, 0).attributes;
 export function beam(x, z, y0, y1, k = 1) {
-  const h = y1 - y0, m = (y0 + y1) / 2, g = [cube(.36 * k, h, .045, x, m, z + .17 * k), cube(.36 * k, h, .045, x, m, z - .17 * k), cube(.045, h, .32 * k, x, m, z), cube(.5 * k, .5, .5 * k, x, y0 + .25, z)].map(flat);
-  for (let y = y0 + .8; y < y1 - .1; y += .34) for (const s of [-1, 1]) g.push(flat(rivet.clone().translate(x + s * .13 * k, y, z + .17 * k + .026)));
-  return merge(g.map(q => { q.deleteAttribute('uv'); return q; }));
+  const h = y1 - y0, m = (y0 + y1) / 2, g = [cube(.36 * k, h, .045, x, m, z + .17 * k), cube(.36 * k, h, .045, x, m, z - .17 * k), cube(.045, h, .32 * k, x, m, z), cube(.5 * k, .5, .5 * k, x, y0 + .25, z)], rows = Math.max(0, Math.ceil((y1 - .1 - y0 - .8) / .34)), n = RIVET.position.count, spots = new Float32Array(rows * 2 * n * 3), facing = new Float32Array(spots.length);
+  for (let i = 0; i < rows * 2; i++) { const dx = x + (i % 2 ? .13 : -.13) * k, dy = y0 + .8 + (i >> 1) * .34, dz = z + .17 * k + .026, p = RIVET.position.array; facing.set(RIVET.normal.array, i * n * 3); for (let q = 0, o = i * n * 3; q < n * 3; q += 3, o += 3) { spots[o] = p[q] + dx; spots[o + 1] = p[q + 1] + dy; spots[o + 2] = p[q + 2] + dz; } }
+  return merge([...g, new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3)).setAttribute('normal', new THREE.BufferAttribute(facing, 3))]);
 }
 
 export function buildStations(view, names, small) {

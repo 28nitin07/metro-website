@@ -1,6 +1,7 @@
 // The live 3D backdrop. The page scrolls as normal HTML; this camera follows it exactly.
 import * as THREE from 'three';
 import * as T from './textures.js';
+import { softGlow } from './glow.js';
 import { merge } from './merge.js';
 import { Train } from './train.js';
 import { buildPainter, treat } from './paint.js';
@@ -16,7 +17,8 @@ const small = matchMedia('(max-width:760px), (pointer:coarse)').matches;
 const canvas = document.createElement('canvas'); canvas.className = 'live'; canvas.setAttribute('aria-hidden', 'true');
 const gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFShadowMap; gl.info.autoReset = false;
-let dpr = Math.min(devicePixelRatio || 1, small ? 1.35 : 1.5), painter = buildPainter(gl, small);
+const remember = v => { try { if (v) sessionStorage.dpr = v; return +sessionStorage.dpr || 9; } catch { return 9; } };          // a slow device keeps the setting it found
+let dpr = Math.min(devicePixelRatio || 1, small ? 1.35 : 1.5, remember()), painter = buildPainter(gl, small);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), mirrorCam = new THREE.PerspectiveCamera(); mirrorCam.layers.set(1); camera.layers.enable(1);
 scene.fog = new THREE.Fog('#dfe6e2', 40, 420);
 
@@ -55,16 +57,6 @@ const mixMood = (a, b, k) => {
   key.color = c(0); key.intensity = n(1); key.userData.dir = a[2].map((v, i) => lerp(v, b[2][i], k)); fill.color = c(3); fill.groundColor = c(4); fill.intensity = n(5); front.intensity = n(6); scene.fog.color = c(7); scene.fog.near = n(8); scene.fog.far = n(9);
 };
 
-// ---- What the steel reflects ----
-function surroundings(kind) {
-  const s = new THREE.Scene(), P = { day: ['#5b9bc9', '#f3f1e6', '#6f675a'], under: ['#15130f', '#3a352c', '#25211b'], dusk: ['#a8707a', '#ffcf8e', '#4d3c38'] }[kind];
-  s.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { a: { value: new THREE.Color(P[0]) }, b: { value: new THREE.Color(P[1]) }, c: { value: new THREE.Color(P[2]) } }, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;uniform vec3 a,b,c;void main(){gl_FragColor=vec4(p.y>0.?mix(b*1.15,a,pow(p.y,.45)):mix(b*.55,c,smoothstep(0.,.12,-p.y)),1.);}' })));
-  const add = (w, h, d, x, y, z, c, k) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); m.position.set(x, y, z); s.add(m); };
-  if (kind === 'under') { for (const z of [-12, 6, 14, 24]) add(70, .7, 1.5, 0, 15, z, '#fff0d0', 11); for (let x = -30; x <= 30; x += 7.5) add(.8, 22, .8, x, 6, 26, '#0c0f0d', 1); add(80, 5, 1, 0, 4, 32, '#d9d3c2', .7); }
-  else { const r = T.rng(5); for (let x = -40; x < 42; x += 7) { const h = 5 + r() * 12; add(6, h, 3, x, h / 2 - 3, 34, kind === 'day' ? '#8b7a68' : '#5b4346', .8); } add(4, 4, 4, kind === 'day' ? -22 : 26, kind === 'day' ? 30 : 9, 26, '#fff2d2', 40); }
-  const g = new THREE.PMREMGenerator(gl), t = g.fromScene(s, .012).texture; g.dispose(); return t;
-}
-
 // ---- Measure the page: buildings must stay below its words ----
 const WORDS = 'h1, .intro p, .board, .sign, .hoarding, .bio, .lead, .map, .led, .gates, .posts, .back';
 let view, words;
@@ -74,13 +66,23 @@ function readPage() {
   return v;
 }
 const roofFor = stops => (x0, x1, z) => { const f = D / (D - z); let top = 1e3; for (const i of stops) { const c = view.cam(i), a = (x0 - c) * f, b = (x1 - c) * f; if (b < -view.W / 2 || a > view.W / 2) continue; for (const w of words[i]) if (b > w.x0 && a < w.x1) top = Math.min(top, EYE + (w.y0 - EYE) / f); } return top; };
-// A clear patch of open sky at a stop, for kites
-function clearing(i, z, size, side, high = size) { const f = D / (D - z), r = size * f, h = high * f; for (let y = view.top - view.head * view.k - .7 - h; y > 6; y -= .4) for (let q = 0; q < 1; q += .04) { const x = side * view.W * (.46 - q * .9) ; if (Math.abs(x) + r > view.W / 2) continue; if (!words[i].some(w => x + r > w.x0 && x - r < w.x1 && y + h > w.y0 && y - h < w.y1)) return [view.cam(i) + x / f, EYE + (y - EYE) / f, z]; } return null; }
+// A clear patch of open sky at a stop, for kites: away from the words and the departures board
+const taken = i => view.board?.(i) ? [...words[i], view.board(i)] : words[i];
+function clearing(i, z, size, side, high = size) { const f = D / (D - z), r = size * f, h = high * f; for (let y = view.top - view.head * view.k - .7 - h; y > 6; y -= .4) for (let q = 0; q < 1; q += .04) { const x = side * view.W * (.46 - q * .9) ; if (Math.abs(x) + r > view.W / 2) continue; if (!taken(i).some(w => x + r > w.x0 && x - r < w.x1 && y + h > w.y0 && y - h < w.y1)) return [view.cam(i) + x / f, EYE + (y - EYE) / f, z]; } return null; }
+
+// Where a kite's string may run without crossing a word. No such line, no kite.
+function tether(i, spot, n) {
+  if (!spot) return null; const [x, y, z] = spot, f = D / (D - z), c = view.cam(i);
+  const clear = pull => [-1.3, 0, 1.3].every(sway => { for (let k = 0; k < 11; k++) { const q = k / 19, sx = (x + sway + (pull - sway) * q - c) * f, sy = EYE + (y - y * q - Math.sin(q * Math.PI) * 1.3 - EYE) * f; if (taken(i).some(w => sx > w.x0 && sx < w.x1 && sy > w.y0 && sy < w.y1)) return false; } return true; });
+  const pull = [-9 - n * 2, -5, -2, 0, 3, 7, 12].find(clear); return pull === undefined ? null : [x, y, z, pull];
+}
 
 // ---- Departure board: real time, and a real countdown to the next express ----
-const PERIOD = 24, pad = document.createElement('canvas'); pad.width = 768; pad.height = 256; const ink = pad.getContext('2d'), padT = new THREE.CanvasTexture(pad); padT.colorSpace = THREE.SRGBColorSpace; padT.anisotropy = 8; let said = '';
+const PERIOD = 24, pad = document.createElement('canvas'); pad.width = small ? 384 : 768; pad.height = pad.width / 3; const ink = pad.getContext('2d'); ink.scale(pad.width / 768, pad.width / 768); const padT = new THREE.CanvasTexture(pad); padT.colorSpace = THREE.SRGBColorSpace; padT.anisotropy = 8; let said = '', time = '', minute = 0;
+const clock = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
 function board(left, here) {
-  const now = new Date(), time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), next = names[here + 1] || names[0], key2 = time + left + next; if (key2 === said) return; said = key2; const g = ink;
+  const m = Math.floor(Date.now() / 6e4); if (m !== minute) { minute = m; time = clock.format(new Date()); }
+  const next = names[here + 1] || names[0], key2 = time + left + next; if (key2 === said) return; said = key2; const g = ink;
   g.fillStyle = '#0a0b0b'; g.fillRect(0, 0, 768, 256); g.textBaseline = 'middle'; g.fillStyle = '#1b1d1d'; g.fillRect(0, 127, 768, 3);
   g.fillStyle = '#ffc70a'; g.beginPath(); g.arc(64, 66, 40, 0, 7); g.fill(); g.fillStyle = '#0a0b0b'; g.font = '800 54px "Anek Latin",sans-serif'; g.textAlign = 'center'; g.fillText('N', 64, 72);
   g.font = '700 60px "Anek Latin",sans-serif'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.fillText(next, 128, 72, 330); g.fillText('Express', 128, 198, 330); g.textAlign = 'right'; g.font = '800 62px Doto,monospace'; g.fillStyle = '#8fe388'; g.fillText(time, 742, 70, 300); g.fillStyle = '#ffb52e'; g.fillText(left < 0 ? 'paused' : left ? left + ' s' : 'passing', 742, 196, 300);
@@ -88,7 +90,9 @@ function board(left, here) {
 }
 
 // ---- Build ----
-const envs = {}, envFor = k => envs[k] ||= surroundings(k), breathe = () => new Promise(r => setTimeout(r)), fonts = document.fonts.ready.then(() => Promise.all(['700 60px "Anek Latin"', '800 60px Doto'].map(f => document.fonts.load(f))));
+const envs = {}, envFor = k => envs[k] ||= softGlow(k, small ? 32 : 64), breathe = () => new Promise(r => setTimeout(r)), sheets = [...document.querySelectorAll('link[href*="fonts.googleapis"][rel=stylesheet]')], late = ms => new Promise(r => setTimeout(r, ms));
+// The page's type decides how tall buildings may be, so wait for it, but never for long.
+const fonts = Promise.race([late(2500), Promise.all(sheets.map(l => l.media !== 'print' || new Promise(r => { l.addEventListener('load', r); l.addEventListener('error', r); }))).then(() => document.fonts.ready).then(() => Promise.all(['700 60px "Anek Latin"', '800 60px Doto'].map(f => document.fonts.load(f)))).then(() => { said = ''; }, () => {})]);
 const train = new Train(small ? 2 : 3); scene.add(train);
 const expresses = [buildExpress(train), buildExpress(train)]; expresses.forEach(e => scene.add(e));
 let set = null, mirrorT = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType, samples: 0 });
@@ -97,14 +101,15 @@ function build() {
   view = readPage(); const v = view, d0 = v.cam(0) - v.W * 1.2, d1 = 2 * v.S, e0 = 3 * v.S + v.W * .6, e1 = v.cam(5) + v.W * 1.5;
   // The departures board hangs top right, unless a page's words need the room. Roof lamps hang in the gap between it and the name sign.
   const bw = Math.min(4.6, v.W * .29), bh = bw / 3, bx = v.W / 2 - v.pad - bw, edge = v.top - v.head * v.k - .25, hasBoard = i => !words[i].some(w => w.x1 > bx - .2 && w.y1 - .3 > edge - bh - .4);
+  v.board = i => hasBoard(i) && { x0: bx - .5, x1: bx + bw + .5, y0: edge - bh - .8, y1: v.top };
   v.roofGap = i => hasBoard(i) ? [Math.max(-v.W / 2, ...words[i].filter(w => w.x1 < bx && w.y1 > edge - .9).map(w => w.x1)), bx - .1] : null;
   const st = buildStations(v, names, small), day = buildCity(v, false, [0, 1], roofFor([0, 1]), small), dusk = buildCity(v, true, [4, 5], roofFor([4, 5]), small), crowd = buildCrowd(v, small);
   const lanes = [[-19.2, 4.45, 8.5, 9, 1], [-22.2, 4.45, -10, 9, 1], [-26.5, -3, 6, 7], [-29, -3, -7, 8]];
   const cars = buildTraffic(lanes, d0 - 30, d1 + 20, false, small), carsE = buildTraffic(lanes, e0 - 30, e1 + 20, true, small);
   for (const [g, a, b, tone] of [[day.root, d0 - 40, d1 + 20, '#fbf6ea'], [dusk.root, e0 - 20, e1 + 40, '#d9c0ac']]) elevated(g, a, b, tone);
   const flock = (i, n, gap) => { const c = clearing(i, -34, 8.4, 1, 1.6); return c ? buildBirds(c[0], c[1] - 1.1, -34, n) : buildBirds(gap, 11.5, -9, v.tall ? 0 : n); }, birds = flock(0, small ? 7 : 12, .5 * v.S + v.W / 2 + 1), birdsE = flock(5, small ? 6 : 10, v.cam(5) + v.W * 3);
-  const spots = [clearing(0, -18, 1.1, 1), clearing(0, -30, 1.2, -1), clearing(1, -22, 1.1, 1)].filter(Boolean), cols = [['#e8412c', '#ffc70a'], ['#2f9a8f', '#f4efe2'], ['#f2b80c', '#c4286b'], ['#d8325c', '#f4efe2']];
-  const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([clearing(5, -22, 1.1, 1), clearing(5, -30, 1.1, -1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
+  const kite = (i, z, size, side, n) => tether(i, clearing(i, z, size, side), n), spots = [kite(0, -18, 1.1, 1, 0), kite(0, -30, 1.2, -1, 1), kite(1, -22, 1.1, 1, 2)].filter(Boolean), cols = [['#e8412c', '#ffc70a'], ['#2f9a8f', '#f4efe2'], ['#f2b80c', '#c4286b'], ['#d8325c', '#f4efe2']];
+  const kites = buildKites(spots.map((s, i) => [...s, ...cols[i]])), kitesE = buildKites([kite(5, -22, 1.1, 1, 0), kite(5, -30, 1.1, -1, 1)].filter(Boolean).map((s, i) => [...s, ...cols[i + 2]]));
   const steam = buildSteam([[v.cam(0) + v.W * .62, -3, -15], [v.cam(1) - v.W * .7, -3, -17]]);
   const dayG = [day, cars, birds, kites, steam], duskG = [dusk, carsE, birdsE, kitesE], all = [st, crowd, ...dayG, ...duskG]; all.forEach(p => scene.add(p.root));
   const boards = names.map((_, i) => { const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#121415', roughness: .35, metalness: .3 }), h = bh, z = 4.6, f = D / (D - z); const b = new THREE.Mesh(new THREE.BoxGeometry(bw + .16, h + .16, .16), dark), s = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), treat(new THREE.MeshBasicMaterial({ map: padT, toneMapped: false }), .5)); s.position.z = .09; g.add(b, s); for (const q of [-1, 1]) { const rod = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.6, .05), dark); rod.position.set(q * bw * .38, h / 2 + .8, 0); g.add(rod); } g.scale.setScalar(1 / f); g.position.set(v.cam(i) + (v.W / 2 - v.pad - bw / 2) / f, EYE + (edge - .28 - h / 2 - EYE) / f, z); g.visible = hasBoard(i); scene.add(g); return g; });
@@ -158,11 +163,11 @@ function step(dt) {
   train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || !deep;
   const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4.5 - p) * .2 : .60 - p * .22, night ? .47 : .60);
   const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
-  set.st.under.visible = p > .9 && p < 4.1; set.st.loop.visible = p > n - 1.1 || p < .12; set.st.loop.position.x = p > 2.5 ? 0 : -set.st.LAP; if ((p > 1.05 && p < 3.95) || p > n - .95 || p < -.05) while (T.pending.length) T.pending.shift()(); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
+  set.st.under.visible = p > .9 && p < 4.1; set.st.loop.visible = p > n - 1.1 || p < .12; set.st.loop.position.x = p > 2.5 ? 0 : -set.st.LAP; if ((p > 1.05 && p < 3.95) || p > n - .95 || p < -.05) while (T.pending.length) work(T.pending); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
   set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });
 
   // Express: over the city outdoors, through the centre tracks underground
-  const phase = t % PERIOD, run = 5.2; board(paused ? -1 : Math.max(0, Math.ceil(PERIOD - run - phase)), here); const e = expresses[0], f = expresses[1], q = (phase - (PERIOD - run)) / run; e.visible = f.visible = q > 0;
+  const phase = t % PERIOD, run = 5.2; if (stopped || !said) board(paused ? -1 : Math.max(0, Math.ceil(PERIOD - run - phase)), here); const e = expresses[0], f = expresses[1], q = (phase - (PERIOD - run)) / run; e.visible = f.visible = q > 0;
   if (q > 0) { const len = small ? 34 : 50; if (under < .5) { const half = view.W / 2 / (D / (D + 46)); e.position.set(lerp(cam - half - 6, cam + half + len + 6, q), 5.6, -46); } else e.position.set(lerp(2 * view.S + view.W - 30, 3 * view.S + len + 30, q), 0, -5.4); f.visible = false; }
   aim(camera, cam, eye.x, eye.y);
 }
@@ -170,19 +175,24 @@ function draw() {
   gl.info.reset(); const sh = gl.shadowMap.autoUpdate; sky.visible && (sky.material.visible = true);
   gl.setRenderTarget(mirrorT); gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; painter.draw(scene, camera, here3d() / view.k / view.vh, t); gl.shadowMap.autoUpdate = sh;
 }
-let chores = [], idle = 0, tried = null, tuned = false;
+const work = list => { const more = list.shift()(); if (Array.isArray(more)) list.unshift(...more); };          // a big job hands back its smaller parts
+let chores = [], idle = 0, tried = null, tuned = false, beat = 0, gaps = [], quick = false;
 function frame(now) {
-  requestAnimationFrame(frame); window.travel?.(now); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
-  if (paused && !dirty && here3d() === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) { if (chores.length && ++idle % 4 === 0) chores.shift()(); return; } dirty = false;
+  requestAnimationFrame(frame);
+  // Many phones refresh 120 times a second. Drawing every other time is a steady 60; chasing all 120 is uneven and heats the phone up.
+  if (small && !quick) { gaps.push(now - beat); beat = now; if (gaps.length === 60) { quick = gaps.sort((a, b) => a - b)[15] < 10; gaps = []; } }
+  if (quick && now - last < 12) return;
+  window.travel?.(now); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
+  if (paused && !dirty && here3d() === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) { if (chores.length && ++idle % 4 === 0) work(chores); return; } dirty = false;
   step(calm.matches ? 1 : dt); draw();
   const still = body.dataset.state === 'stopped';
-  if (still && !window.busy?.() && chores.length) { if (++idle % 4 === 0) chores.shift()(); slow = count = 0; return; }
+  if (still && !window.busy?.() && chores.length) { if (++idle % 2 === 0) { const from = performance.now(); do work(chores); while (chores.length && performance.now() - from < 3); } slow = count = 0; return; }
   // Too slow for this machine? Draw fewer pixels. Only resize while standing at a station: doing it mid-ride would itself be a stutter.
   if (raw < 200 && document.visibilityState === 'visible') { slow += raw; count++; }
   if (count >= 60 && still) {
     const ms = slow / count; slow = count = 0;
-    if (tried && ms > tried.ms * .93) { dpr = tried.dpr; tuned = true; tried = null; size(); }                         // no gain, so something else sets the pace (a battery saver, say)
-    else if (ms > 18.5 && dpr > .75 && !tuned) { tried = { ms, dpr }; dpr = Math.max(.75, dpr * .84); size(); } else tried = null;
+    if (tried && ms > tried.ms * .93) { dpr = tried.dpr; tuned = true; tried = null; remember(dpr); size(); }                         // no gain, so something else sets the pace (a battery saver, say)
+    else if (ms > 18.5 && dpr > .75 && !tuned) { tried = { ms, dpr }; dpr = Math.max(.75, dpr * .84); remember(dpr); size(); } else tried = null;
   }
 }
 
@@ -204,7 +214,7 @@ function preload(o) {
 }
 function prepare() {
   const parts = [set.st.under, set.st.loop, ...set.crowd.root.children, ...set.duskG.map(g => g.root), ...set.dayG.map(g => g.root), ...set.boards, expresses[0]], maps = new Set();
-  chores = [...T.pending.splice(0), () => envFor('under'), () => envFor('dusk')];
+  chores = T.pending.splice(0);
   chores.push(() => { scene.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) if (m[k]?.isTexture && m[k].image) maps.add(m[k]); }); chores.unshift(...[...maps].map(t => () => gl.initTexture(t))); }, ...parts.map(o => () => preload(o)));
 }
 // Ask every finished shader for its inputs up front. Asking between draws makes the page wait for the graphics chip each time.
@@ -217,4 +227,12 @@ step(.016); await Promise.all([...early, compile(seen)]); gl.setRenderTarget(nul
 body.prepend(canvas); step(.016); draw(); label(); button.hidden = false; requestAnimationFrame(() => canvas.classList.add('ready')); requestAnimationFrame(frame);
 window.world = { gl, scene, get view() { return view; }, get words() { return words; }, get dpr() { return dpr; }, build, tick(s = 1 / 60, n = 1) { while (n--) step(s); draw(); } };
 // The remaining shaders are prepared in the background while the first station is already moving.
-setTimeout(() => compile(scene).then(() => { settle(); prepare(); }), 250);
+// A few milliseconds at a time, so a ride that starts right away stays smooth.
+setTimeout(async () => {
+  const pause = () => new Promise(r => requestAnimationFrame(() => setTimeout(r))), jobs = []; let since = performance.now();
+  const rest = async () => { if (performance.now() - since > 4) { await pause(); since = performance.now(); } };
+  for (const o of scene.children.flatMap(c => c.isLight ? [] : c.isMesh || !c.children.length ? [c] : [...c.children])) { jobs.push(compile(o)); await rest(); }
+  await Promise.all(jobs); for (const p of [...gl.info.programs]) { p.getUniforms(); p.getAttributes(); await rest(); }
+  for (const k of ['under', 'dusk', 'day']) { envFor(k); await rest(); }
+  prepare();
+}, 120);

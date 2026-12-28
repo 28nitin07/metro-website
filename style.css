@@ -212,35 +212,52 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
   linear-gradient(transparent 19px,rgb(255 255 255/.5) 20px,transparent 70%),
   var(--granite),#c9cfd1}
 
-@media (max-width:760px){
-  :root{--head:70px;--gap:70vw;--train:clamp(80px,15svh,118px);--roof:10px;--track:40px}
-  body{font-size:17px}
-  .strip a{font-size:14px;grid-template-rows:38px auto}
+/* Upright phones. Sizes follow the height of the screen, because the browser's own bars take a good part of it. */
+@media (max-width:560px),(max-width:760px) and (min-height:481px){
+  :root{--head:clamp(56px,8.4svh,70px);--rail:clamp(30px,4.8svh,38px);--gap:70vw;--train:clamp(66px,13.5svh,118px);--roof:clamp(6px,1.1svh,10px);--track:clamp(28px,4.6svh,40px);--pad:clamp(18px,5.6vw,24px);--air:clamp(6px,1.5svh,16px)}
+  body{font-size:16px}
+  .strip a{font-size:14px;grid-template-rows:var(--rail) auto}
+  .strip nav::before,.line{top:calc(var(--rail)/2 - 5px)}
   .strip a [lang=hi],.platform [lang=hi]{display:none}
   .marker{width:36px;margin-left:-18px}
-  h1{font-size:min(31vw,24svh)}
-  h1 [lang=hi]{display:block;margin-top:.22em;font-size:.62em;line-height:1.15}
-  .about{grid-template:auto auto auto/1fr}
-  .hoarding{min-height:130px}
-  .map{min-height:400px;--fan:62px}
-  .map ol{grid-template-columns:1fr;gap:1px;font-size:15px;padding-top:12px}
-  .map ul>li{grid-template-rows:40% 60%}
-  .map ul>li::before{top:calc(40% - 6px)}
+  h1{font-size:min(31vw,17svh)}
+  h1 [lang=hi]{display:block;margin:.2em 0 0 .06em;font-size:.6em;line-height:1.1}
+  .intro{gap:var(--air) 24px}
+  .intro p{font-size:clamp(18px,2.7svh,21px)}
+  .board{min-height:clamp(48px,7.4svh,56px);font-size:18px;padding:0 20px}
+  .sign{margin-top:var(--air);font-size:clamp(23px,3.9svh,30px)}
+  .lead{font-size:clamp(16px,2.4svh,18px);line-height:1.35}
+  .about{grid-template:auto auto auto/1fr;gap:var(--air);align-content:start}
+  .hoarding{min-height:clamp(64px,16svh,180px)}
+  .bio{align-self:start}
+  dl{margin-top:var(--air)}
+  dl div{grid-template-columns:6.4em 1fr;padding:clamp(3px,.9svh,9px) 0}
+  .work,.journey,.blog,.contact{gap:var(--air)}
+  .map{flex:none;min-height:0;max-height:none;--fan:clamp(46px,14vw,62px);--rail2:clamp(7px,1.2svh,11px);--lid:clamp(12px,2.2svh,22px)}
+  /* Each project hangs under its own line, so the lines meet the interchange however long a title runs */
+  .map ul>li{display:block;border-top:var(--rail2) solid var(--c);padding-bottom:clamp(8px,1.8svh,18px)}
+  .map ul>li::before{display:none}
+  h3{font-size:clamp(18px,2.9svh,23px);padding:clamp(4px,.9svh,9px) 0 0}
+  .fan{height:calc(100% - var(--lid));top:calc(var(--lid) + var(--rail2)/2 - (100% - var(--lid))/6)}
+  .fan path{stroke-width:var(--rail2)}
+  .map ol{display:block;font-size:clamp(14px,2.1svh,16px);line-height:1.3;padding-top:clamp(2px,.6svh,8px)}
   .map ol li::before{display:none}
-  .interchange{top:46.67%;width:36px;height:36px;margin:-18px 0 0 -12px}
-  .fan{top:-3.33%}
-  .led,.led tbody,.led tr,.led td{display:block}
+  .interchange{width:34px;height:34px;margin:-17px 0 0 -12px;top:calc(var(--lid) + var(--rail2)/2 + (100% - var(--lid))/3)}
+  .led{font-size:clamp(14px,min(2.7svh,4.6vw),21px);margin-top:0;border-width:9px}
+  .led,.led tbody{display:block}
   .led thead{display:none}
-  .led tr{padding:9px 14px;border-bottom:2px solid #4a4a4a}
+  .led tr{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:clamp(5px,1.2svh,12px) 12px;border-bottom:2px solid #4a4a4a}
   .led tr:last-child{border:0}
-  .led td{padding:0}
-  .gates{grid-template-columns:1fr 1fr;gap:10px}
-  .gates a{min-height:84px;gap:10px;font-size:18px}
-  .gates b{width:44px;font-size:32px}
-  .posts{grid-template-columns:1fr;gap:14px;--tear:32px}
-  .ticket{min-height:0;padding:0 14px 8px}
+  .led td{display:block;padding:0}
+  .led td:nth-child(2){grid-row:1;grid-column:1/-1;color:#ffd27a}
+  .gates{grid-template-columns:1fr 1fr;gap:clamp(8px,1.4svh,12px)}
+  .gates a{min-height:clamp(58px,10.4svh,92px);gap:10px;font-size:clamp(16px,2.5svh,19px)}
+  .gates small{font-size:14px}
+  .gates b{width:clamp(36px,10.5vw,46px);font-size:clamp(25px,4.4svh,34px)}
+  .posts{grid-template-columns:1fr;gap:clamp(9px,1.7svh,16px);--tear:clamp(27px,4.4svh,34px)}
+  .ticket{min-height:0;padding:0 14px clamp(4px,1svh,10px)}
   .stub{margin:0 -14px;padding-inline:14px;font-size:15px}
-  .posts h3{padding:10px 0 4px;font-size:20px}
+  .posts h3{border:0;padding:clamp(6px,1.3svh,12px) 0 2px;font-size:clamp(17px,2.8svh,21px)}
   .posts p{display:none}      /* the All posts page has the summaries */
 }
 @media (prefers-reduced-motion:reduce){
@@ -265,7 +282,7 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 .is-3d .scroller{position:relative;z-index:1}
 .is-3d :is(.sky,.viaduct,.earth,.wall,.train,.platform),.is-3d .station::before{display:none}
 .is-3d .station{background:none;grid-row:1}
-@media (min-width:761px){.is-3d .on-dark{padding-bottom:var(--foot-under)}}
+.is-3d .on-dark{padding-bottom:var(--foot-under)}
 /* New York enamel: black board, white rule, white type */
 .is-3d .sign{padding:16px 24px 10px;background:linear-gradient(#1a1c1d,#0b0c0d);color:var(--white);border:0;border-radius:3px;box-shadow:inset 0 5px 0 #0b0c0d,inset 0 7px 0 var(--white),inset 0 0 0 1px rgb(255 255 255/.16),0 12px 22px rgb(8 14 18/.42)}
 .is-3d .sign::before{background:linear-gradient(90deg,#0c0d0e,#5b6467 45%,#17191a) left/5px 100% no-repeat,linear-gradient(90deg,#0c0d0e,#5b6467 45%,#17191a) right/5px 100% no-repeat;height:60px}
@@ -306,14 +323,17 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
 .is-3d .gates li:nth-child(4) b{background:var(--rose);color:var(--white)}
 .is-3d .back{background:var(--ink);border-radius:0;box-shadow:inset 0 4px 0 var(--yellow)}
 .is-3d .motion{background:var(--ink)}
-@media (max-width:760px){
-  .is-3d .sign{margin-top:12px;padding-top:18px}
-  .is-3d .bio{padding:12px 14px 4px}
-  .is-3d .gates a{min-height:84px}
-  .is-3d .lead{font-size:18px}
-  .is-3d .hoarding{min-height:96px}
-  .is-3d .map{min-height:380px;padding-right:12px}
-  .is-3d .about{gap:14px;padding-bottom:24px}
+@media (max-width:560px),(max-width:760px) and (min-height:481px){
+  .is-3d .sign{padding:clamp(15px,2.3svh,18px) 16px 3px}
+  .is-3d .bio{padding:clamp(6px,1.3svh,14px) 14px 2px}
+  .is-3d dl{margin-top:var(--air)}
+  .is-3d .hoarding{border-width:7px}
+  .is-3d .home{padding-bottom:clamp(6px,3svh,40px)}
+  .is-3d :is(.contact,.blog){gap:var(--air)}
+  .is-3d .contact .lead{padding:5px 12px 3px}
+  .is-3d .gates a{min-height:clamp(58px,10.4svh,92px)}
+  .is-3d .map{padding:var(--lid) 16px 0 var(--fan)}
+  .is-3d .back{min-height:44px;padding-inline:16px}
 }
 @media (max-height:720px) and (min-width:761px){
   .is-3d .sign{padding:15px 20px 5px}
@@ -333,3 +353,67 @@ h3{align-self:end;padding-bottom:18px;font-size:clamp(22px,2.2vw,32px);line-heig
   .is-3d :is(.led th,.led td){padding-block:5px}
 }
 @media (prefers-reduced-motion:reduce){.live,.motion{transition:none}}
+/* Phones held sideways: the sign stands at the left, the page beside it */
+@media (min-width:561px) and (max-height:480px){
+  :root{--head:50px;--rail:26px;--gap:55vw;--train:54px;--track:22px;--roof:6px;--pad:max(30px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  body{font-size:15px}
+  .strip a{font-size:14px;grid-template-rows:var(--rail) auto}
+  .strip nav::before,.line{top:calc(var(--rail)/2 - 5px)}
+  .strip a [lang=hi],.platform{display:none}
+  h1{font-size:min(17vw,27svh)}
+  .is-3d .home{padding-bottom:4px;gap:8px}
+  .intro{flex-wrap:nowrap}
+  .intro p{font-size:18px}
+  .board{min-height:46px;font-size:17px;padding:0 18px}
+  .inner:not(.home){display:grid;grid-template:auto 1fr/136px minmax(0,1fr);gap:8px 18px;padding-top:8px}
+  .inner>.sign{grid-column:1}
+  .is-3d .sign{margin:0;padding:14px 12px 3px;font-size:22px;width:auto;justify-self:stretch}
+  .sign::before{display:none}
+  .sign [lang=hi]{display:block;margin:0;font-size:.8em}
+  .inner>:is(.bio,.map,.led,.posts,.gates){grid-column:2;grid-row:1/-1;align-self:start}
+  .lead{font-size:16px;line-height:1.3}
+  .is-3d .hoarding{min-height:0;height:100%;max-height:120px;border-width:6px}
+  .is-3d .bio{padding:7px 16px 1px}
+  .is-3d dl{margin-top:5px}
+  .is-3d dl div{padding:3px 0}
+  .is-3d .map{min-height:min(100%,240px);max-height:none;--fan:84px;padding-block:4px 9px}
+  .is-3d h3{font-size:18px;padding-bottom:9px}
+  .is-3d .map ol{font-size:14px;line-height:1.15;padding-top:10px;gap:10px}
+  .is-3d .map ol li::before{top:-21px;width:18px;height:18px;border-width:4px}
+  .map ul>li::before{height:8px;top:calc(50% - 4px)}
+  .fan path{stroke-width:8}
+  .interchange{width:32px;height:32px;margin:-16px 0 0 -16px;border-width:7px}
+  .is-3d .led{font-size:17px;border-width:8px;margin:0}
+  .led th{font-size:14px}
+  .is-3d :is(.led th,.led td){padding:4px 12px}
+  .posts{gap:14px;--tear:30px;padding:3px}
+  .ticket{min-height:0;padding:0 14px 6px}
+  .stub{margin:0 -14px;padding-inline:14px;font-size:14px}
+  .is-3d .posts h3{font-size:18px;padding:6px 0 3px}
+  .posts p{line-height:1.25}
+  .gates{grid-template-columns:1fr 1fr;gap:10px}
+  .is-3d .gates a{min-height:62px;font-size:17px;gap:12px}
+  .gates b{width:46px;font-size:32px}
+  .is-3d .contact .lead{padding:5px 10px 3px;font-size:15px}
+  .contact{grid-template-rows:auto auto 1fr!important}
+  .is-3d .back{min-height:44px;padding-inline:12px;align-self:start;justify-self:start}
+}
+@media (min-width:561px) and (max-width:760px) and (max-height:480px){
+  .inner:not(.home){grid-template-columns:112px minmax(0,1fr);column-gap:12px}
+  .is-3d .sign{font-size:19px;padding-inline:9px}
+  .is-3d .back{padding-inline:8px;font-size:14px}
+  .is-3d .led{font-size:14px}
+  .is-3d :is(.led th,.led td){padding-inline:9px}
+  .posts{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+  .ticket{padding-inline:10px}
+  .stub{margin-inline:-10px;padding-inline:12px 10px;gap:6px;font-size:13px}
+  .is-3d .posts h3{font-size:16px}
+  .is-3d .map{--fan:54px;padding-right:12px}
+  .is-3d .map ul>li{grid-template-rows:40% 60%}
+  .map ul>li::before{top:calc(40% - 4px)}
+  .fan{top:-3.33%}
+  .interchange{top:46.67%}
+  .is-3d h3{font-size:16px;padding-bottom:7px}
+}
+/* When a page holds more than fits, it scrolls, and fades out at the edge so you can tell */
+.inner[data-more]{mask:linear-gradient(#000 calc(100% - 34px),transparent)}

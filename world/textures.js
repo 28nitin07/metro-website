@@ -3,19 +3,20 @@ import * as THREE from 'three';
 import { truckArt, RED, GOLD, CREAM, TEAL, INK } from './art.js';
 
 export const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const cache = new Map();
+const cache = new Map(), coarse = matchMedia('(max-width:760px), (pointer:coarse)').matches;          // phones get the big pictures at half size: that is all their screens show
 export const pending = [];          // tunnel artwork, painted after the first station is on screen
 export function paint(key, w, h, draw, { data = false, repeat = true, later = false } = {}) {
   if (cache.has(key)) return cache.get(key);
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const t = new THREE.CanvasTexture(c), go = () => { draw(c.getContext('2d'), w, h, rng(key.length * 97 + w)); t.needsUpdate = true; };
+  const c = document.createElement('canvas'), k = coarse && w >= 1024 ? .5 : 1; c.width = w * k; c.height = h * k;
+  const t = new THREE.CanvasTexture(c), go = () => { const g = c.getContext('2d'); g.scale(k, k); const parts = draw(g, w, h, rng(key.length * 97 + w)), done = () => { t.needsUpdate = true; }; if (Array.isArray(parts)) return [...parts, done]; done(); };
   later ? pending.push(go) : go();
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (!data) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8; cache.set(key, t); return t;
+  t.anisotropy = coarse ? 4 : 8; cache.set(key, t); return t;
 }
 const box = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
 function speckle(g, w, h, r, n, dark, light, max = 2) {
+  if (coarse && w >= 1024) { n *= .4; max *= 1.5; }
   for (let i = 0; i < n; i++) { g.fillStyle = r() < .5 ? dark : light; const s = r() * max + .4; g.fillRect(r() * w, r() * h, s, s); }
 }
 function grime(g, w, h, r, n, color, size) {
