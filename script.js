@@ -17,26 +17,35 @@
   const fit = () => { if (!live()) { root.style.removeProperty('--foot'); return; } const v = view3d(); const above = m => `${Math.ceil((m - v.yb) / v.k)}px`; root.style.setProperty('--foot', above(4.8)); root.style.setProperty('--foot-under', above(4.1)); };
 
   // ---- Where are we? ----
-  let current = 0, raf = 0, ride = null, drag = null, settle = 0, target = null, stop = 1, lineW = 1, pace = 0, lastX = 0, lastT = 0;
-  const measure = () => { stop = stations[1].offsetLeft - stations[0].offsetLeft; lineW = line.clientWidth; };
-  const nameOf = i => stations[i].dataset.name;
+  let current = 0, raf = 0, ride = null, drag = null, settle = 0, target = null, stop = 1, lineW = 1, edge = 0, pace = 0, lastX = 0, lastT = 0;
+  const measure = () => { stop = stations[1].offsetLeft - stations[0].offsetLeft; lineW = line.clientWidth; edge = (innerWidth - lineW) / 2 + 30; };
+
+  // The line is a loop. After the last station the page has one more stop of tunnel, then Home again: `LAP` stops from the start.
+  // Home itself is moved there for the ride, and on arrival everything shifts back by one lap in the same frame, unseen.
+  const N = stations.length, LAP = N + 1;
+  const nameOf = i => stations[i < 0 || i >= N ? 0 : i].dataset.name;
+  let moved = '', queue = null;
+  const placeHome = p => { const t = p > N - .5 ? `translateX(${LAP * stop}px)` : ''; if (t !== moved) stations[0].style.transform = moved = t; };
+  const land = () => { if (scroller.scrollLeft < (LAP - .03) * stop) return; placeHome(0); scroller.scrollLeft = 0; lastX -= LAP * stop; };
+  const nearest = (p, start) => p <= N - 1 ? Math.round(p) : p - N + 1 > (p < start ? 1.8 : .2) ? LAP : N - 1;       // there is nowhere to stop in the tunnel, so keep going the way you were
 
   function paint() {
     raf = 0;
-    const x = scroller.scrollLeft, p = x / stop;
-    line.firstElementChild.style.setProperty('--mx', `${p / (stations.length - 1) * lineW}px`);
+    const at = scroller.scrollLeft / stop, p = at > N ? at - LAP : at, x = p * stop;       // in the second half of the loop's tunnel, count from Home
+    placeHome(at);
+    line.firstElementChild.style.setProperty('--mx', `${p < 0 ? p * edge : p > N - 1 ? lineW + (p - N + 1) * edge : p / (N - 1) * lineW}px`);
     if (glints && !live() && !calm.matches) {
       trainBox.style.setProperty('--rot', `${(x * 3.4) % 360}deg`);
       glints.style.transform = `translate3d(${-(x % 420)}px,0,0)`;
     }
     if (!live() && window.scenery) scenery.move(calm.matches ? Math.round(p) * stop : x);
     put('time', p > 2.5 ? 'dusk' : 'day');
-    put('zone', p > 1.45 && p < 3.5 ? 'under' : p >= 3.5 ? 'dusk' : 'day');
+    put('zone', (p > 1.45 && p < 3.5) || p > N - .55 || p < -.5 ? 'under' : p >= 3.5 ? 'dusk' : 'day');
     links.forEach((a, i) => a.classList.toggle('passed', i < p - .1));
     const near = Math.round(p), off = Math.abs(p - near);
     if (off > .03) put('state', 'moving');
     if (document.body.dataset.state === 'moving') {
-      const next = nameOf(target ?? (near === current ? Math.max(0, Math.min(stations.length - 1, near + Math.sign(p - near))) : near));
+      const next = nameOf(target ?? (near === current && (near || p > 0) ? near + Math.sign(p - near) : near));
       if (document.body.dataset.next !== next) { put('next', next); show('Next', next); }
     }
     clearTimeout(settle);
@@ -45,7 +54,9 @@
 
   function arrive() {
     if (ride || drag) return;
+    land();
     const p = scroller.scrollLeft / stop, i = Math.round(p);
+    if (i === N) { go(nearest(p, 0)); return; }
     if (Math.abs(p - i) > .03) return;
     put('state', 'stopped'); document.body.dataset.next = ''; show('Now at', nameOf(i));
     if (location.hash.slice(1) !== stations[i].id && (i !== current || location.hash)) history.replaceState(null, '', '#' + stations[i].id);
@@ -69,8 +80,9 @@
       ride.at += Math.min(50, Math.max(0, now - ride.last)); ride.last = now;                          // after a hiccup, carry on from here instead of leaping ahead
       const u = Math.min(1, ride.at / ride.ms);
       scroller.scrollLeft = ride.from + (ride.to - ride.from) * ride.ease(u) + ride.v * ride.ms * u * (1 - u) ** 3;      // keeps the speed it already had
-      if (u === 1) halt();
+      const after = queue; if (u === 1) { halt(); land(); }
       paint();
+      if (u === 1 && after) go(after);
     } else if (drag?.on) { const x = scroller.scrollLeft, d = drag.x - x; scroller.scrollLeft = drag.id === 'wheel' && Math.abs(d) > 1 ? x + d * (1 - Math.exp(-Math.min(50, now - lastT) / 45)) : drag.x; paint(); }
     const x = scroller.scrollLeft; if (now > lastT) { if (now - lastT < 100) pace += ((x - lastX) / (now - lastT) - pace) * .5; else pace = 0; lastX = x; lastT = now; }
   };
@@ -80,23 +92,28 @@
 
   function halt() {
     if (!ride) return;
-    ride = target = null;
+    ride = target = queue = null;
     scroller.style.scrollSnapType = '';
   }
   function go(i, how) {
-    i = Math.max(0, Math.min(stations.length - 1, i));
-    const from = scroller.scrollLeft, to = i * stop, far = Math.abs(to - from) / stop, v = ride || how === 'fling' ? pace : 0;
+    const from = scroller.scrollLeft, jump = how === 'now' || calm.matches;
+    if (i !== LAP) i = Math.max(0, Math.min(N - 1, i));
+    if (jump) i %= LAP;
+    else if (i === 0 && LAP * stop - from < from) i = LAP;                                 // onward is the shorter way home
+    else if (target === LAP && i > 0 && i < N - 1) { queue = i; return; }                  // already going round: finish the loop, then carry on
+    const to = i * stop, far = Math.abs(to - from) / stop, v = ride || how === 'fling' ? pace : 0;
     halt();
-    if (far < .001 || how === 'now' || calm.matches) { scroller.style.scrollSnapType = ''; scroller.scrollLeft = to; paint(); return; }
+    if (far < .001 || jump) { scroller.style.scrollSnapType = ''; scroller.scrollLeft = to; paint(); return; }
     target = i;
     scroller.style.scrollSnapType = 'none';
     const flung = how === 'fling' && v * (to - from) > 0 && Math.abs(v) > .25;
-    ride = flung ? { from, to, v: 0, ease: glide, ms: Math.max(380, Math.min(950, 3 * Math.abs(to - from) / Math.abs(v))) }
+    ride = flung ? { from, to, v: 0, ease: glide, ms: Math.max(380, Math.min(950 * Math.max(1, far), 3 * Math.abs(to - from) / Math.abs(v))) }
       : { from, to, v, ease: cruise, ms: how === 'fling' ? 450 + 650 * far : Math.min(3850, 1150 + 550 * far) };
     ride.at = 0; ride.last = v ? lastT : performance.now();          // already rolling: carry on from the last frame, without a pause
     run();
   }
   const base = () => target ?? Math.round(scroller.scrollLeft / stop);
+  const step = way => { const b = base(), i = b + way; go(b === LAP ? (way > 0 ? 1 : N - 1) : i === N ? LAP : i); };
 
   scroller.addEventListener('scroll', () => { raf ||= requestAnimationFrame(paint); }, { passive: true });
 
@@ -104,8 +121,8 @@
   const letGo = () => {
     const { from, x, home } = drag, p = scroller.scrollLeft / stop, start = from / stop, way = Math.abs(pace) > .1 ? pace : p - start; drag = null;
     if (Math.abs(x - from) < 6) go(home);                                                            // only a tap: carry on to where we were heading
-    else if (Math.abs(p - start) < .12 && Math.abs(pace) < .3) go(Math.round(p), 'fling');
-    else go(way > 0 ? Math.min(Math.floor(p), Math.floor(start + .02)) + 1 : Math.max(Math.ceil(p), Math.ceil(start - .02)) - 1, 'fling');
+    else if (Math.abs(p - start) < .12 && Math.abs(pace) < .3) go(nearest(p, start), 'fling');
+    else { const i = way > 0 ? Math.min(Math.floor(p), Math.floor(start + .02)) + 1 : Math.max(Math.ceil(p), Math.ceil(start - .02)) - 1; go(i === N ? (way > 0 ? LAP : N - 1) : i, 'fling'); }
   };
   scroller.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' || !e.isPrimary) return;
@@ -133,9 +150,9 @@
 
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const i = { ArrowRight: base() + 1, ArrowLeft: base() - 1, Home: 0, End: stations.length - 1 }[e.key];
-    if (i === undefined) return;
-    e.preventDefault(); go(i);
+    const move = { ArrowRight: () => step(1), ArrowLeft: () => step(-1), Home: () => go(0), End: () => go(N - 1) }[e.key];
+    if (!move) return;
+    e.preventDefault(); move();
   });
 
   // A vertical wheel moves one station per gesture; sideways trackpad scrolling moves the page freely, then settles.
@@ -144,9 +161,9 @@
     if (e.ctrlKey) return;
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
       e.preventDefault(); if (drag && drag.id !== 'wheel') return;
-      if (!drag) { if (ride && Math.abs(e.deltaX) < 12) return; const x = scroller.scrollLeft, home = target ?? Math.round(x / stop); halt(); scroller.style.scrollSnapType = 'none'; drag = { id: 'wheel', on: true, x, home }; }
-      drag.x = Math.max(0, Math.min((stations.length - 1) * stop, drag.x + e.deltaX * (e.deltaMode ? 30 : 1))); run();
-      clearTimeout(rest); rest = setTimeout(() => { if (drag?.id !== 'wheel') return; const p = scroller.scrollLeft / stop; drag = null; go(Math.round(p), 'fling'); }, 90);
+      if (!drag) { if (ride && Math.abs(e.deltaX) < 12) return; const x = scroller.scrollLeft, home = target ?? Math.round(x / stop); halt(); scroller.style.scrollSnapType = 'none'; drag = { id: 'wheel', on: true, from: x, x, home }; }
+      drag.x = Math.max(0, Math.min(LAP * stop, drag.x + e.deltaX * (e.deltaMode ? 30 : 1))); run();
+      clearTimeout(rest); rest = setTimeout(() => { if (drag?.id !== 'wheel') return; const i = nearest(scroller.scrollLeft / stop, drag.from / stop); drag = null; go(i, 'fling'); }, 90);
       return;
     }
     if (drag) { e.preventDefault(); return; }
@@ -160,7 +177,7 @@
     e.preventDefault();
     if (ride || spent) return;
     sum += e.deltaY * (e.deltaMode ? 30 : 1);
-    if (Math.abs(sum) > 30) { spent = true; go(base() + Math.sign(sum)); }
+    if (Math.abs(sum) > 30) { spent = true; step(Math.sign(sum)); }
   }, { passive: false });
 
   // Tabbing into another station's links takes you there.
@@ -169,7 +186,7 @@
     if (i >= 0 && target === null && i !== base()) go(i);
   });
 
-  addEventListener('resize', () => { const i = target ?? current; halt(); fit(); measure(); scroller.scrollLeft = i * stop; if (!live()) window.scenery?.resized(() => scroller.scrollLeft); paint(); });
+  addEventListener('resize', () => { const i = (target ?? current) % LAP; halt(); fit(); measure(); scroller.scrollLeft = i * stop; if (!live()) window.scenery?.resized(() => scroller.scrollLeft); paint(); });
 
   // No WebGL, or the 3D files did not arrive: use the drawn scenery instead.
   const load = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });

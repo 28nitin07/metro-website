@@ -1,6 +1,6 @@
 # Metro website
 
-A personal site laid out as a Delhi Metro line. Each page is a station, and you travel between them from left to right.
+A personal site laid out as a Delhi Metro line. Each page is a station, and you travel between them from left to right. The line is a loop: going on from Contact takes you through a tunnel and out at Home.
 
 ## Run it
 

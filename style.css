@@ -40,12 +40,13 @@ ul,ol{list-style:none;padding:0}
 .marker::after{content:"";position:absolute;inset:6px 11px 9px 6px;background:var(--yellow)}
 .strip .line{z-index:1;pointer-events:none}
 .strip .line{background:none}
-.strip nav::before{content:"";position:absolute;left:8.333%;right:8.333%;top:14px;height:10px;background:var(--yellow)}
+/* The line runs off both edges because it is a loop: after Contact comes Home */
+.strip nav::before{content:"";position:absolute;left:calc(50% - 50vw);right:calc(50% - 50vw);top:14px;height:10px;background:var(--yellow)}
 
 /* The world scrolls sideways; stations snap */
 .scroller{height:100svh;overflow-x:scroll;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:none}
 .scroller::-webkit-scrollbar{display:none}
-.world{display:grid;width:max-content;height:100%;grid-template:100% / 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw}
+.world{display:grid;width:max-content;height:100%;grid-template:100% / 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw var(--gap) 100vw}
 .world>*{grid-row:1;min-width:0}
 
 /* Sky: haze thickens toward the horizon */

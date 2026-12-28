@@ -136,11 +136,14 @@ const rgb = (...c) => new THREE.Color().fromArray(c), ink1 = new THREE.Color(), 
 // ---- Run ----
 const eye = { x: 0, y: 0, tx: 0, ty: 0 }; let t = 40, last = 0, prevX = null, speed = 0, lead = 0, rolled = 0, slow = 0, count = 0, dirty = true, paused = calm.matches, env = '';
 if (!small) addEventListener('pointermove', e => { eye.tx = (e.clientX / innerWidth - .5) * 1.5; eye.ty = -(e.clientY / innerHeight - .5) * .5; }, { passive: true });
+// Where the page is in this world. Past the middle of the loop's tunnel we are already on the way into Home, from the left.
+const here3d = () => { const x = scroller.scrollLeft * view.k; return x > view.n * view.S ? x - (view.n + 1) * view.S : x; };
 function step(dt) {
-  const x = scroller.scrollLeft * view.k, p = x / view.S, cam = x + view.W / 2; if (prevX === null) prevX = x;
+  const x = here3d(), n = view.n, p = x / view.S, cam = x + view.W / 2; if (prevX === null) prevX = x;
+  if (Math.abs(x - prevX) > (n + .5) * view.S) prevX += Math.sign(x - prevX) * (n + 1) * view.S;          // changing ends inside the tunnel is not movement
   const v = clamp((x - prevX) / Math.max(dt, .004), -70, 70); rolled += x - prevX; prevX = x; speed += (v - speed) * Math.min(1, dt * 9); lead += (clamp(speed * .055, -2.2, 2.2) - lead) * Math.min(1, dt * 4);
   if (!paused) { t += dt; eye.x += (eye.tx + Math.sin(t * .21) * .22 - eye.x) * Math.min(1, dt * 2.5); eye.y += (eye.ty + Math.sin(t * .17) * .05 - eye.y) * Math.min(1, dt * 2.5); }
-  const under = smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, names.length - 1);
+  const under = Math.max(smoothstep(p, 1.36, 1.58) * (1 - smoothstep(p, 3.42, 3.64)), smoothstep(p, n - .64, n - .42), 1 - smoothstep(p, -.63, -.41)), deep = (p > 1.7 && p < 3.3) || p > n - .3 || p < -.7, night = p > 2.5, stopped = body.dataset.state === 'stopped', here = clamp(Math.round(p), 0, names.length - 1);
   painter.mood(ink1.lerpColors(night ? PIGMENT.dusk[0] : PIGMENT.day[0], PIGMENT.under[0], under), ink2.lerpColors(night ? PIGMENT.dusk[1] : PIGMENT.day[1], PIGMENT.under[1], under));
   mixMood(night ? MOODS.dusk : MOODS.day, MOODS.under, under);
   const want = under > .5 ? 'under' : night ? 'dusk' : 'day'; if (want !== env) { env = want; scene.environment = envFor(want); } scene.environmentIntensity = (under > .5 ? .8 : .72) * (.35 + .65 * Math.abs(under * 2 - 1));
@@ -152,10 +155,10 @@ function step(dt) {
   let near = null, best = 1e9; if (under > .05) for (const l of set.st.lamps) { const q = Math.abs(l[0] - cam); if (l[1] < 8 && q < best) { best = q; near = l; } } if (near) lamp.position.set(near[0], 5.6, 6.2); lamp.intensity = near ? 60 * under * smoothstep(9 - best, 0, 7) : 0;
 
   const nose = cam + view.W * .5 / (D / (D - 4.5)) * (view.W < 12 ? .84 : .8) + lead; train.position.set(nose, 0, 3); train.say(stopped ? 'Now at' : 'Next', stopped ? names[here] : body.dataset.next || names[here]);
-  train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || p < 1.7 || p > 3.3;
+  train.update(dt, t, { stopped, rolled, dark: Math.max(under, night ? .45 : 0), speed }); sky.visible = under < .999 || !deep;
   const u = sky.material.uniforms; u.t.value = t; u.x.value = x * .004; u.dusk.value = night ? 1 : 0; u.hz.value = (EYE + eye.y - view.yb) / view.H; u.sun.value.set(night ? .5 + (4.5 - p) * .2 : .60 - p * .22, night ? .47 : .60);
   const dayOn = p < 2.2, duskOn = p > 2.8; set.dayG.forEach(g => { g.root.visible = dayOn; if (dayOn) g.update?.(t); }); set.duskG.forEach(g => { g.root.visible = duskOn; if (duskOn) g.update?.(t); });
-  set.st.under.visible = p > .9 && p < 4.1; if (p > 1.05 && p < 3.95) while (T.pending.length) T.pending.shift()(); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
+  set.st.under.visible = p > .9 && p < 4.1; set.st.loop.visible = p > n - 1.1 || p < .12; set.st.loop.position.x = p > 2.5 ? 0 : -set.st.LAP; if ((p > 1.05 && p < 3.95) || p > n - .95 || p < -.05) while (T.pending.length) T.pending.shift()(); set.st.mirror.shine.value = lerp(.1, .36, under); set.st.update(t, { moving: !stopped, night: night ? 1 : 0 });
   set.crowd.update(paused ? 0 : dt, t, { cam, trainX: nose, open: train.open, stopped });
 
   // Express: over the city outdoors, through the centre tracks underground
@@ -165,12 +168,12 @@ function step(dt) {
 }
 function draw() {
   gl.info.reset(); const sh = gl.shadowMap.autoUpdate; sky.visible && (sky.material.visible = true);
-  gl.setRenderTarget(mirrorT); gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; painter.draw(scene, camera, scroller.scrollLeft / view.vh, t); gl.shadowMap.autoUpdate = sh;
+  gl.setRenderTarget(mirrorT); gl.clear(); gl.render(scene, mirrorCam); gl.shadowMap.autoUpdate = false; painter.draw(scene, camera, here3d() / view.k / view.vh, t); gl.shadowMap.autoUpdate = sh;
 }
 let chores = [], idle = 0, tried = null, tuned = false;
 function frame(now) {
   requestAnimationFrame(frame); window.travel?.(now); const dt = Math.min(.05, (now - last) / 1000 || .016), raw = now - last; last = now;
-  if (paused && !dirty && scroller.scrollLeft * view.k === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) { if (chores.length && ++idle % 4 === 0) chores.shift()(); return; } dirty = false;
+  if (paused && !dirty && here3d() === prevX && Math.abs(train.open - (body.dataset.state === 'stopped' ? 1 : 0)) < .01) { if (chores.length && ++idle % 4 === 0) chores.shift()(); return; } dirty = false;
   step(calm.matches ? 1 : dt); draw();
   const still = body.dataset.state === 'stopped';
   if (still && !window.busy?.() && chores.length) { if (++idle % 4 === 0) chores.shift()(); slow = count = 0; return; }
@@ -200,7 +203,7 @@ function preload(o) {
   gl.setRenderTarget(tiny); gl.render(scene, camera); gl.setRenderTarget(null); gl.shadowMap.autoUpdate = sh; loose.forEach(m => { m.frustumCulled = true; }); undo.forEach(([q, v]) => { q.visible = v; });
 }
 function prepare() {
-  const parts = [set.st.under, ...set.crowd.root.children, ...set.duskG.map(g => g.root), ...set.dayG.map(g => g.root), ...set.boards, expresses[0]], maps = new Set();
+  const parts = [set.st.under, set.st.loop, ...set.crowd.root.children, ...set.duskG.map(g => g.root), ...set.dayG.map(g => g.root), ...set.boards, expresses[0]], maps = new Set();
   chores = [...T.pending.splice(0), () => envFor('under'), () => envFor('dusk')];
   chores.push(() => { scene.traverse(o => { for (const m of [o.material].flat()) for (const k in m || {}) if (m[k]?.isTexture && m[k].image) maps.add(m[k]); }); chores.unshift(...[...maps].map(t => () => gl.initTexture(t))); }, ...parts.map(o => () => preload(o)));
 }

@@ -70,7 +70,12 @@
     </div>
     <div class="wall sandstone" style="grid-column:7" aria-hidden="true"></div>
     <div class="earth up" style="grid-column:8" aria-hidden="true"><i class="soil"></i><i class="bore"></i></div>
-    <div class="viaduct" style="grid-column:8/12" aria-hidden="true"></div>
+    <div class="viaduct" style="grid-column:8/13" aria-hidden="true"></div>
+    <!-- The loop: after Contact the line dives under the city and comes up at Home, which script.js moves to column 15 for the ride -->
+    <div class="earth down" style="grid-column:12" aria-hidden="true"><i class="soil"></i><i class="bore"></i></div>
+    <div class="earth" style="grid-column:13" aria-hidden="true"><i class="soil"></i><i class="bore"></i></div>
+    <div class="earth up" style="grid-column:14" aria-hidden="true"><i class="soil"></i><i class="bore"></i></div>
+    <div class="viaduct" style="grid-column:14/16" aria-hidden="true"></div>
 
     <!-- 1. Home -->
     <section class="station" id="home" data-name="Home" style="grid-column:1">
@@ -159,18 +164,18 @@
       </div>
     </section>
 
-    <!-- 6. Contact: the terminal, with exit gates -->
+    <!-- 6. Contact: the last stop on the loop, with exit gates -->
     <section class="station" id="contact" data-name="Contact" style="grid-column:11">
       <div class="inner contact">
         <h2 class="sign">Contact <span lang="hi">संपर्क</span></h2>
-        <p class="lead">This train terminates here. Pick an exit and say hello.</p>
+        <p class="lead">Last stop before Home. Pick an exit and say hello.</p>
         <ul class="gates">
           <li><a><b>1</b><span>Email<small class="ph">[your address]</small></span></a></li>
           <li><a><b>2</b><span>LinkedIn<small class="ph">[your profile]</small></span></a></li>
           <li><a><b>3</b><span>GitHub<small class="ph">[your username]</small></span></a></li>
           <li><a><b>4</b><span>Resume<small class="ph">[link to a PDF]</small></span></a></li>
         </ul>
-        <a class="back" href="#home">Ride back to Home</a>
+        <a class="back" href="#home">Ride on to Home</a>
       </div>
     </section>
 
@@ -183,6 +188,7 @@
     <div class="platform" style="grid-column:7" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
     <div class="platform" style="grid-column:9" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
     <div class="platform" style="grid-column:11" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
+    <div class="platform" style="grid-column:15" aria-hidden="true"><span lang="hi">कृपया पीली लाइन के पीछे खड़े रहें</span><span>Please stand behind the yellow line</span></div>
   </div>
 </main>
 
